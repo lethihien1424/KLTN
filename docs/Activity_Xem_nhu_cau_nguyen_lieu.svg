@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="2020" viewBox="0 0 1240 2020">
+<title>Xem nhu cầu nguyên liệu từ kết quả dự báo</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="black"/></marker></defs>
+<rect width="1240" height="2020" fill="white"/>
+<g font-family="Arial, sans-serif" fill="black" font-size="18">
+<text x="620" y="32" text-anchor="middle" font-size="25" font-weight="bold">Xem nhu cầu nguyên liệu từ kết quả dự báo</text>
+<rect x="20" y="65" width="1200" height="1940" fill="white" stroke="black" stroke-width="2"/>
+<path d="M400 65V2005 M20 125H1220" fill="none" stroke="black" stroke-width="2"/>
+<text x="210" y="103" text-anchor="middle" font-size="23" font-weight="bold">Người dùng</text>
+<text x="810" y="103" text-anchor="middle" font-size="23" font-weight="bold">Hệ thống</text>
+<path d="M210 159 L210 185" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M340 217 L650 217 L650 240" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 304 L650 312 L380 312 L380 352 L340 352" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M210 384 L210 452 L490 452" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 484 L650 510" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M715 548 L905 548" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M1030 516 L1030 352 L340 352" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 586 L650 630" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 694 L650 730" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 806 L650 840" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M715 878 L905 878" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M1030 916 L1030 950" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 916 L650 960" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 1024 L650 1060" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 1124 L650 1160" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M715 1198 L905 1198" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M1030 1224 L1030 1260" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 1236 L650 1280" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 1370 L650 1410" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M810 1442 L905 1442" fill="none" stroke="black" stroke-width="1.8" stroke-dasharray="6 5"/>
+<path d="M650 1474 L650 1490 L380 1490 L380 1532 L340 1532" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M210 1564 L210 1600" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M145 1638 L40 1638 L40 1965 L195 1965" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M210 1676 L210 1730" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M350 1768 L650 1768 L650 1815" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<path d="M650 1905 L650 1950" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow)"/>
+<circle cx="210.0" cy="147.0" r="12.0" fill="black"/>
+<rect x="80" y="185" width="260" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="210.0" y="211.5" text-anchor="middle" font-size="18">Truy cập</text>
+<text x="210.0" y="234.5" text-anchor="middle" font-size="18">“Nhu cầu nguyên liệu”</text>
+<rect x="490" y="240" width="320" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="266.5" text-anchor="middle" font-size="18">Hiển thị danh sách</text>
+<text x="650.0" y="289.5" text-anchor="middle" font-size="18">các lần dự báo đã lưu</text>
+<rect x="80" y="320" width="260" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="210.0" y="358.0" text-anchor="middle" font-size="18">Chọn lần dự báo</text>
+<rect x="490" y="420" width="320" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="458.0" text-anchor="middle" font-size="18">Kiểm tra kết quả dự báo</text>
+<polygon points="650.0,510 715,548.0 650.0,586 585,548.0" fill="white" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="542.5" text-anchor="middle" font-size="16">Kết quả dự báo</text>
+<text x="650.0" y="565.5" text-anchor="middle" font-size="16">hợp lệ?</text>
+<rect x="905" y="516" width="250" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="1030.0" y="554.0" text-anchor="middle" font-size="18">Thông báo lỗi</text>
+<rect x="490" y="630" width="320" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="656.5" text-anchor="middle" font-size="18">Lấy kết quả dự báo</text>
+<text x="650.0" y="679.5" text-anchor="middle" font-size="18">và công thức/BOM</text>
+<rect x="490" y="730" width="320" height="76" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="762.5" text-anchor="middle" font-size="18">Kiểm tra BOM, khối lượng,</text>
+<text x="650.0" y="785.5" text-anchor="middle" font-size="18">hệ số thu hồi và tỷ lệ phối trộn</text>
+<polygon points="650.0,840 715,878.0 650.0,916 585,878.0" fill="white" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="872.5" text-anchor="middle" font-size="16">Dữ liệu BOM</text>
+<text x="650.0" y="895.5" text-anchor="middle" font-size="16">hợp lệ?</text>
+<rect x="905" y="840" width="250" height="76" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="1030.0" y="872.5" text-anchor="middle" font-size="18">Hiển thị sản phẩm cần kiểm tra,</text>
+<text x="1030.0" y="895.5" text-anchor="middle" font-size="18">yêu cầu điều chỉnh</text>
+<circle cx="1030.0" cy="965.0" r="15.0" fill="white" stroke="black" stroke-width="1.7"/>
+<circle cx="1030.0" cy="965.0" r="10.0" fill="black"/>
+<rect x="490" y="960" width="320" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="986.5" text-anchor="middle" font-size="18">Quy đổi sang kg và tổng hợp</text>
+<text x="650.0" y="1009.5" text-anchor="middle" font-size="18">nhu cầu theo nguyên liệu</text>
+<rect x="490" y="1060" width="320" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="1086.5" text-anchor="middle" font-size="18">Lấy và kiểm tra</text>
+<text x="650.0" y="1109.5" text-anchor="middle" font-size="18">dữ liệu tồn kho</text>
+<polygon points="650.0,1160 715,1198.0 650.0,1236 585,1198.0" fill="white" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="1192.5" text-anchor="middle" font-size="16">Dữ liệu tồn kho</text>
+<text x="650.0" y="1215.5" text-anchor="middle" font-size="16">hợp lệ?</text>
+<rect x="905" y="1160" width="250" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="1030.0" y="1186.5" text-anchor="middle" font-size="18">Hiển thị nguyên liệu</text>
+<text x="1030.0" y="1209.5" text-anchor="middle" font-size="18">cần kiểm tra</text>
+<circle cx="1030.0" cy="1275.0" r="15.0" fill="white" stroke="black" stroke-width="1.7"/>
+<circle cx="1030.0" cy="1275.0" r="10.0" fill="black"/>
+<rect x="490" y="1280" width="320" height="90" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="1308.0" text-anchor="middle" font-size="18">Tính lượng thiếu và lượng cần mua</text>
+<text x="650.0" y="1331.0" text-anchor="middle" font-size="18">theo tồn khả dụng, tồn an toàn,</text>
+<text x="650.0" y="1354.0" text-anchor="middle" font-size="18">hàng đang về và tồn tối đa</text>
+<rect x="490" y="1410" width="320" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="1436.5" text-anchor="middle" font-size="18">Hiển thị bảng</text>
+<text x="650.0" y="1459.5" text-anchor="middle" font-size="18">nhu cầu nguyên liệu</text>
+<path d="M905 1397H1164L1180 1413V1487H905Z M1164 1397V1413H1180" fill="white" stroke="black" stroke-width="1.3"/>
+<text x="1042.5" y="1436.5" text-anchor="middle" font-size="18">Cần mua &gt; 0: Cần nhập</text>
+<text x="1042.5" y="1459.5" text-anchor="middle" font-size="18">Cần mua = 0: Bình thường</text>
+<rect x="80" y="1500" width="260" height="64" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="210.0" y="1538.0" text-anchor="middle" font-size="18">Xem kết quả</text>
+<polygon points="210.0,1600 275,1638.0 210.0,1676 145,1638.0" fill="white" stroke="black" stroke-width="1.7"/>
+<text x="210.0" y="1632.5" text-anchor="middle" font-size="16">Lựa chọn của</text>
+<text x="210.0" y="1655.5" text-anchor="middle" font-size="16">người dùng?</text>
+<rect x="70" y="1730" width="280" height="76" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="210.0" y="1762.5" text-anchor="middle" font-size="18">Chọn “Xem nhà cung cấp”</text>
+<text x="210.0" y="1785.5" text-anchor="middle" font-size="18">tại dòng có lượng cần mua &gt; 0</text>
+<rect x="490" y="1815" width="320" height="90" rx="13" fill="#DAE8FC" stroke="black" stroke-width="1.7"/>
+<text x="650.0" y="1843.0" text-anchor="middle" font-size="18">Mở Gợi ý nhà cung cấp; truyền</text>
+<text x="650.0" y="1866.0" text-anchor="middle" font-size="18">mã lần dự báo, nguyên liệu</text>
+<text x="650.0" y="1889.0" text-anchor="middle" font-size="18">và lượng cần mua</text>
+<circle cx="210.0" cy="1965.0" r="15.0" fill="white" stroke="black" stroke-width="1.7"/>
+<circle cx="210.0" cy="1965.0" r="10.0" fill="black"/>
+<circle cx="650.0" cy="1965.0" r="15.0" fill="white" stroke="black" stroke-width="1.7"/>
+<circle cx="650.0" cy="1965.0" r="10.0" fill="black"/>
+<rect x="748.3" y="519" width="123.39999999999999" height="22" fill="white"/><text x="810" y="535" text-anchor="middle" font-size="16">[Không hợp lệ]</text>
+<rect x="662.6" y="595" width="74.8" height="22" fill="white"/><text x="700" y="611" text-anchor="middle" font-size="16">[Hợp lệ]</text>
+<rect x="748.3" y="848" width="123.39999999999999" height="22" fill="white"/><text x="810" y="864" text-anchor="middle" font-size="16">[Không hợp lệ]</text>
+<rect x="662.6" y="926" width="74.8" height="22" fill="white"/><text x="700" y="942" text-anchor="middle" font-size="16">[Hợp lệ]</text>
+<rect x="748.3" y="1168" width="123.39999999999999" height="22" fill="white"/><text x="810" y="1184" text-anchor="middle" font-size="16">[Không hợp lệ]</text>
+<rect x="662.6" y="1246" width="74.8" height="22" fill="white"/><text x="700" y="1262" text-anchor="middle" font-size="16">[Hợp lệ]</text>
+<rect x="36.150000000000006" y="1649" width="147.7" height="22" fill="white"/><text x="110" y="1665" text-anchor="middle" font-size="16">[Chỉ xem kết quả]</text>
+<rect x="222.10000000000002" y="1689" width="155.79999999999998" height="22" fill="white"/><text x="300" y="1705" text-anchor="middle" font-size="16">[Xem nhà cung cấp]</text>
+</g>
+</svg>
