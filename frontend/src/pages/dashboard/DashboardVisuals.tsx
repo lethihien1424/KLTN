@@ -1,3 +1,4 @@
+//D:\KLTN_511\KLTN\frontend\src\pages\dashboard\DashboardVisuals.tsx
 import {
   useEffect,
   useId,
@@ -5,21 +6,12 @@ import {
   type ReactNode,
 } from "react";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
-import type { ChartOptions } from "chart.js";
+import type { ChartOptions, Plugin } from "chart.js";
 
 import "./chartSetup";
 import "../../styles/dashboardBoards.css";
 
-export const colors = [
-  "#2878c8",
-  "#279b78",
-  "#e2a126",
-  "#8063c8",
-  "#d85a52",
-  "#1d9aa6",
-  "#dc7b38",
-  "#c36b98",
-];
+export const colors = ["#3478f6", "#16b89b", "#f3ad00", "#8b5cf6", "#f56b6b", "#df4695", "#8faefb", "#14b8c5"];
 
 const numberFormatter = new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 2,
@@ -206,6 +198,34 @@ function formatChartValue(
   return `${number(parsed)}${percent ? "%" : ""}`;
 }
 
+// Nhãn giá trị dùng plugin cục bộ, không cần cài thêm thư viện.
+const barValueLabels: Plugin<"bar"> = {
+  id: "milanoBoardValueLabels",
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart;
+    const horizontal = chart.options.indexAxis === "y";
+    ctx.save();
+    ctx.font = "600 10px sans-serif";
+    ctx.fillStyle = "#687890";
+    chart.data.datasets.forEach((dataset, index) => {
+      if (!chart.isDatasetVisible(index)) return;
+      chart.getDatasetMeta(index).data.forEach((element, row) => {
+        const value = dataset.data[row];
+        if (typeof value !== "number" || !Number.isFinite(value)) return;
+        const x = element.x;
+        const y = element.y;
+        ctx.textBaseline = horizontal ? "middle" : "bottom";
+        ctx.textAlign = horizontal ? (value < 0 ? "right" : "left") : "center";
+        const label = number(value);
+        const labelWidth = ctx.measureText(label).width;
+        const labelX = horizontal ? Math.max(labelWidth + 4, Math.min(chart.width - labelWidth - 4, x + (value < 0 ? -5 : 5))) : x;
+        ctx.fillText(label, labelX, horizontal ? y : Math.max(12, y - 5));
+      });
+    });
+    ctx.restore();
+  },
+};
+
 export function ChartCard({
   title,
   note,
@@ -245,7 +265,9 @@ export function ChartCard({
         position: "bottom",
         labels: {
           boxWidth: 12,
-          padding: 14,
+          padding: 10,
+          usePointStyle: true,
+          font: { size: 10 },
         },
       },
       tooltip: {
@@ -303,7 +325,9 @@ export function ChartCard({
         position: "bottom",
         labels: {
           boxWidth: 12,
-          padding: 14,
+          padding: 10,
+          usePointStyle: true,
+          font: { size: 10 },
         },
       },
       tooltip: {
@@ -344,7 +368,9 @@ export function ChartCard({
         position: "bottom",
         labels: {
           boxWidth: 12,
-          padding: 14,
+          padding: 10,
+          usePointStyle: true,
+          font: { size: 10 },
         },
       },
       tooltip: {
@@ -359,6 +385,9 @@ export function ChartCard({
     },
   };
 
+  const isDifference = title.startsWith("Chênh lệch");
+  const isAccount = title.includes("đăng nhập");
+  const barColors = labels.map((_, index) => title.startsWith("Giá") ? (index % 2 ? "#f3ad00" : "#3478f6") : isDifference ? "#f56b6b" : isAccount ? (index === labels.length - 2 ? "#df4695" : "#8faefb") : colors[index % colors.length]);
   const datasets = series.map((item, index) => ({
     label: item.label,
     data: item.values.map(value =>
@@ -430,6 +459,7 @@ export function ChartCard({
                 labels,
                 datasets: datasets.map(item => ({
                   ...item,
+                  borderColor: colors[datasets.indexOf(item) % colors.length],
                   tension: 0.25,
                   pointRadius: 3,
                   pointHoverRadius: 5,
@@ -442,12 +472,14 @@ export function ChartCard({
             />
           ) : (
             <Bar
+              plugins={[barValueLabels]}
               data={{
                 labels,
                 datasets: datasets.map(item => ({
                   ...item,
+                  backgroundColor: series.length === 1 ? barColors : item.backgroundColor,
                   borderWidth: 0,
-                  borderRadius: 4,
+                  borderRadius: 3,
                   maxBarThickness: 36,
                 })),
               }}

@@ -19,48 +19,19 @@ class DashboardController:
     def supplier_performance(self, db):
         return self.service.supplier_performance(db)
 
-    def material_usage(
-        self,
-        db,
-        period_type: str = "thang",
-        year: int | None = None,
-        month: int | None = None,
-        week: int | None = None,
-    ):
+    def material_usage(self, db, period_type: str = "thang", year: int | None = None, month: int | None = None, week: int | None = None):
         return self.service.material_usage(db, period_type, year, month, week)
 
-    def product_consumption(
-        self,
-        db,
-        period_type: str = "thang",
-        year: int | None = None,
-        month: int | None = None,
-        week: int | None = None,
-        from_date: date | None = None,
-        to_date: date | None = None,
-    ):
-        return self.service.product_consumption(db, period_type, year, month, week, from_date, to_date)
+    def product_consumption(self, db, period_type: str = "thang", year: int | None = None, month: int | None = None, week: int | None = None, from_date: date | None = None, to_date: date | None = None, date_val: date | None = None):
+        return self.service.product_consumption(db, period_type, year, month, week, from_date, to_date, date_val)
 
-    def prophet_comparison(
-        self,
-        db,
-        from_date: date | None = None,
-        to_date: date | None = None,
-        ma_san_pham: str | None = None,
-    ):
+    def prophet_comparison(self, db, from_date: date | None = None, to_date: date | None = None, ma_san_pham: str | None = None):
         return self.service.prophet_comparison(db, from_date, to_date, ma_san_pham)
 
-    def account_statistics(self, db):
-        return self.service.account_statistics(db)
+    def account_statistics(self, db, ngay: date | None = None):
+        return self.service.account_statistics(db, ngay)
 
-    def order_stats(
-        self,
-        db,
-        period_type: str = "thang",
-        year: int | None = None,
-        month: int | None = None,
-        week: int | None = None,
-    ):
+    def order_stats(self, db, period_type: str = "thang", year: int | None = None, month: int | None = None, week: int | None = None):
         return self.service.order_stats(db, period_type, year, month, week)
 
     def formula_bom_stats(self, db):

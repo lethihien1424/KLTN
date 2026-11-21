@@ -1,5 +1,4 @@
-// // // D:\KLTN\KLTN\frontend\src\services\dashboardService.ts
-
+// //D:\KLTN_511\KLTN\frontend\src\services\dashboardService.ts
 // import { api, queryString } from "./apiClient";
 
 
@@ -53,9 +52,11 @@
 //   ma_san_pham: string;
 //   ten_san_pham: string;
 //   don_vi_tinh: string;
+//   don_vi_do_luong?: string;
 //   so_luong_ban: number;
-//   doanh_thu: number;
-//   so_don_hang: number;
+//   so_luong_tieu_thu?: number;
+//   doanh_thu?: number;
+//   so_don_hang?: number;
 //   ty_le_phan_tram: number;
 // }
 
@@ -64,18 +65,82 @@
 //   period_label: string;
 //   start_date: string;
 //   end_date: string;
+//   unit?: string;
 
 //   top_products: ProductConsumptionItem[];
 //   least_products: ProductConsumptionItem[];
 //   all_products: ProductConsumptionItem[];
+//   timeline_labels?: string[];
+//   timeline_values?: number[];
+//   formulas?: OrderFormulaUsageItem[];
+//   materials?: MaterialUsageItem[];
 
 //   summary: {
 //     tong_so_luong: number;
-//     tong_doanh_thu: number;
-//     tong_don_hang: number;
+//     don_vi?: string;
+//     tong_doanh_thu?: number;
+//     tong_don_hang?: number;
 //     so_loai_san_pham: number;
 //     san_pham_ban_chay_nhat: ProductConsumptionItem | null;
 //     san_pham_ban_it_nhat: ProductConsumptionItem | null;
+//   };
+// }
+
+// export interface OrderFormulaUsageItem {
+//   ma_cong_thuc: string;
+//   ten_cong_thuc: string;
+//   ten_san_pham: string;
+//   so_luong_san_pham_ban: number;
+//   so_luong_cong_thuc_su_dung: number;
+// }
+
+// export interface OrderUsageResponse {
+//   period_type: string;
+//   period_label: string;
+//   start_date: string;
+//   end_date: string;
+//   unit: string;
+//   products: ProductConsumptionItem[];
+//   timeline_labels: string[];
+//   timeline_values: number[];
+//   formulas: OrderFormulaUsageItem[];
+//   materials: MaterialUsageItem[];
+//   summary: {
+//     tong_so_luong: number;
+//     don_vi?: string;
+//     tong_doanh_thu?: number;
+//     tong_don_hang?: number;
+//     so_loai_san_pham: number;
+//     san_pham_ban_chay_nhat: ProductConsumptionItem | null;
+//     san_pham_ban_it_nhat: ProductConsumptionItem | null;
+//   };
+// }
+
+// export async function fetchOrderUsage(params: {
+//   period_type?: "ngay" | "tuan" | "thang" | "nam";
+//   year?: number;
+//   month?: number;
+//   week?: number;
+//   date?: string;
+//   from_date?: string;
+//   to_date?: string;
+// }): Promise<OrderUsageResponse> {
+//   const query = queryString(params);
+//   const response = await api<ProductConsumptionResponse>(
+//     `/dashboard/san-pham-tieu-thu${query}`,
+//   );
+//   return {
+//     period_type: response.period_type,
+//     period_label: response.period_label,
+//     start_date: response.start_date,
+//     end_date: response.end_date,
+//     unit: response.unit || response.summary?.don_vi || "kg",
+//     products: response.all_products ?? [],
+//     timeline_labels: response.timeline_labels ?? [],
+//     timeline_values: response.timeline_values ?? [],
+//     formulas: response.formulas ?? [],
+//     materials: response.materials ?? [],
+//     summary: response.summary,
 //   };
 // }
 
@@ -363,6 +428,7 @@
 // }
 
 // export interface InventoryStockStatsResponse {
+//   all_stock: InventoryStockItem[];
 //   tong_nguyen_lieu: number;
 //   tong_luong_book: number;
 //   tong_ton_thuc_te: number;
@@ -411,6 +477,7 @@
 // }
 
 // export interface SupplierMaterialsStatsResponse {
+//   all_items?: SupplierMaterialDetailItem[];
 //   top_supplied_materials: SupplierSummaryByMaterial[];
 //   least_supplied_materials: SupplierSummaryByMaterial[];
 
@@ -546,6 +613,7 @@
 // }
 
 // export interface ConfigAuditStatsResponse {
+//   activities: { user_name: string; feature: string; action: string; count: number }[];
 //   tong_nhat_ky: number;
 //   top_users: AuditUserStat[];
 //   top_features: AuditFeatureStat[];
@@ -558,6 +626,7 @@
 //     "/dashboard/cau-hinh-nhat-ky",
 //   );
 // }
+///D:\KLTN_511\KLTN\frontend\src\services\dashboardService.ts
 import { api, queryString } from "./apiClient";
 
 
@@ -611,9 +680,11 @@ export interface ProductConsumptionItem {
   ma_san_pham: string;
   ten_san_pham: string;
   don_vi_tinh: string;
+  don_vi_do_luong?: string;
   so_luong_ban: number;
-  doanh_thu: number;
-  so_don_hang: number;
+  so_luong_tieu_thu?: number;
+  doanh_thu?: number;
+  so_don_hang?: number;
   ty_le_phan_tram: number;
 }
 
@@ -622,17 +693,21 @@ export interface ProductConsumptionResponse {
   period_label: string;
   start_date: string;
   end_date: string;
+  unit?: string;
 
   top_products: ProductConsumptionItem[];
   least_products: ProductConsumptionItem[];
   all_products: ProductConsumptionItem[];
+  timeline_labels?: string[];
+  timeline_values?: number[];
   formulas?: OrderFormulaUsageItem[];
   materials?: MaterialUsageItem[];
 
   summary: {
     tong_so_luong: number;
-    tong_doanh_thu: number;
-    tong_don_hang: number;
+    don_vi?: string;
+    tong_doanh_thu?: number;
+    tong_don_hang?: number;
     so_loai_san_pham: number;
     san_pham_ban_chay_nhat: ProductConsumptionItem | null;
     san_pham_ban_it_nhat: ProductConsumptionItem | null;
@@ -652,16 +727,29 @@ export interface OrderUsageResponse {
   period_label: string;
   start_date: string;
   end_date: string;
+  unit: string;
   products: ProductConsumptionItem[];
+  timeline_labels: string[];
+  timeline_values: number[];
   formulas: OrderFormulaUsageItem[];
   materials: MaterialUsageItem[];
+  summary: {
+    tong_so_luong: number;
+    don_vi?: string;
+    tong_doanh_thu?: number;
+    tong_don_hang?: number;
+    so_loai_san_pham: number;
+    san_pham_ban_chay_nhat: ProductConsumptionItem | null;
+    san_pham_ban_it_nhat: ProductConsumptionItem | null;
+  };
 }
 
 export async function fetchOrderUsage(params: {
-  period_type?: "tuan" | "thang" | "nam";
+  period_type?: "ngay" | "tuan" | "thang" | "nam";
   year?: number;
   month?: number;
   week?: number;
+  date?: string;
   from_date?: string;
   to_date?: string;
 }): Promise<OrderUsageResponse> {
@@ -674,9 +762,13 @@ export async function fetchOrderUsage(params: {
     period_label: response.period_label,
     start_date: response.start_date,
     end_date: response.end_date,
-    products: response.all_products,
+    unit: response.unit || response.summary?.don_vi || "kg",
+    products: response.all_products ?? [],
+    timeline_labels: response.timeline_labels ?? [],
+    timeline_values: response.timeline_values ?? [],
     formulas: response.formulas ?? [],
     materials: response.materials ?? [],
+    summary: response.summary,
   };
 }
 
@@ -797,7 +889,27 @@ export interface RoleGroupStat {
   ty_le: number;
 }
 
+export interface AccountLoginStat {
+  ma_nguoi_dung: string;
+  ten_tai_khoan: string;
+  vai_tro: string;
+  trang_thai: string;
+  so_lan_dang_nhap: number;
+  lan_dang_nhap_cuoi: string | null;
+}
+export interface AccountLoginSummary {
+  tong_luot_dang_nhap: number;
+  so_tai_khoan_da_dang_nhap: number;
+  so_tai_khoan_chua_dang_nhap: number;
+  nhieu_nhat: AccountLoginStat[];
+  it_nhat: AccountLoginStat[];
+  chua_dang_nhap: AccountLoginStat[];
+}
 export interface AccountStatisticsResponse {
+  ngay_thong_ke: string;
+  co_du_lieu_nhat_ky: boolean;
+  thong_ke_dang_nhap: AccountLoginStat[];
+  tong_ket_dang_nhap: AccountLoginSummary;
   tong_tai_khoan: number;
   dang_hoat_dong: number;
   ngung_hoat_dong: number;
@@ -812,10 +924,11 @@ export interface AccountStatisticsResponse {
   }[];
 }
 
-export async function fetchAccountStatistics():
+export async function fetchAccountStatistics(ngay?: string):
   Promise<AccountStatisticsResponse> {
+  const query = ngay ? `?${new URLSearchParams({ ngay }).toString()}` : "";
   return api<AccountStatisticsResponse>(
-    "/dashboard/thong-ke-tai-khoan",
+    `/dashboard/thong-ke-tai-khoan${query}`,
   );
 }
 

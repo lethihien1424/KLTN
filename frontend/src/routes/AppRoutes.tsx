@@ -1,3 +1,4 @@
+//D:\KLTN_511\KLTN\frontend\src\routes\AppRoutes.tsx
 import SettingsPage, { SettingsBreadcrumb } from "../pages/cau-hinh/SettingsPage";
 import ReasonsPage from "../pages/cau-hinh/ReasonsPage";
 import {

@@ -377,6 +377,7 @@
 #     top_users: list[AuditUserStat]
 #     top_features: list[AuditFeatureStat]
 #     ty_le_thanh_cong: float
+# ###D:\KLTN\KLTN\backend\src\schemas\dashboard_schema.py
 
 from datetime import date, datetime
 from decimal import Decimal
@@ -530,29 +531,32 @@ class ProductConsumptionItem(BaseModel):
     ma_san_pham: str
     ten_san_pham: str
     don_vi_tinh: str
+    don_vi_do_luong: str = "kg"
 
-    so_luong_ban: int
-    doanh_thu: float
-    so_don_hang: int
-    ty_le_phan_tram: float
+    so_luong_ban: int = 0
+    so_luong_tieu_thu: int = 0
+    doanh_thu: float = 0.0
+    so_don_hang: int = 0
+    ty_le_phan_tram: float = 0.0
 
 
 class ProductConsumptionSummary(BaseModel):
-    tong_so_luong: int
-    tong_doanh_thu: float
-    tong_don_hang: int
-    so_loai_san_pham: int
+    tong_so_luong: int = 0
+    don_vi: str = "kg"
+    tong_doanh_thu: float = 0.0
+    tong_don_hang: int = 0
+    so_loai_san_pham: int = 0
 
-    san_pham_ban_chay_nhat: ProductConsumptionItem | None
-    san_pham_ban_it_nhat: ProductConsumptionItem | None
+    san_pham_ban_chay_nhat: ProductConsumptionItem | None = None
+    san_pham_ban_it_nhat: ProductConsumptionItem | None = None
 
 
 class OrderFormulaUsageItem(BaseModel):
     ma_cong_thuc: str
     ten_cong_thuc: str
     ten_san_pham: str
-    so_luong_san_pham_ban: int
-    so_luong_cong_thuc_su_dung: float
+    so_luong_san_pham_ban: int = 0
+    so_luong_cong_thuc_su_dung: float = 0.0
 
 
 class ProductConsumptionResponse(BaseModel):
@@ -561,12 +565,15 @@ class ProductConsumptionResponse(BaseModel):
 
     start_date: date
     end_date: date
+    unit: str = "kg"
 
-    top_products: list[ProductConsumptionItem]
-    least_products: list[ProductConsumptionItem]
-    all_products: list[ProductConsumptionItem]
-    formulas: list[OrderFormulaUsageItem]
-    materials: list[MaterialUsageItem]
+    top_products: list[ProductConsumptionItem] = []
+    least_products: list[ProductConsumptionItem] = []
+    all_products: list[ProductConsumptionItem] = []
+    timeline_labels: list[str] = []
+    timeline_values: list[int | float] = []
+    formulas: list[OrderFormulaUsageItem] = []
+    materials: list[MaterialUsageItem] = []
 
     summary: ProductConsumptionSummary
 

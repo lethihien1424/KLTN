@@ -144,7 +144,7 @@
     pointer-events: none;
 }
 
-.db-page .db-demand-floating-action > button {
+.db-page .db-demand-floating-action>button {
     max-width: 100%;
     white-space: normal;
     pointer-events: auto;
@@ -827,8 +827,8 @@
 .db-week-header,
 .db-week-row {
     display: grid;
-    min-width: 760px;
-    grid-template-columns: minmax(150px, 1.3fr) minmax(170px, 1.5fr) 120px minmax(170px, 1fr) 24px;
+    min-width: 880px;
+    grid-template-columns: minmax(150px, 1.3fr) minmax(150px, 1.3fr) minmax(105px, .8fr) minmax(105px, .8fr) minmax(170px, 1.3fr) 24px;
     align-items: center;
     gap: 12px;
 }
@@ -842,8 +842,16 @@
 }
 
 .db-week-header span:nth-child(3),
+.db-week-header span:nth-child(4),
 .db-week-row>strong {
     text-align: right;
+}
+
+.db-week-previous-value {
+    color: var(--db-dark);
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 .db-week-row {
@@ -1478,5 +1486,132 @@
     }
      :where(.db-page, .db-dialog) button:is(.db-button, .db-primary-button, .db-outline-button, .db-text-button, .db-done-button):not(:disabled):hover {
         transform: none;
+    }
+}
+
+
+/* ===== Thông tin tuần: 4 ô thống kê, chỉ áp dụng chi tiết dự báo ===== */
+
+.db-page .db-week-info-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 18px;
+    border-color: #dce6f5;
+    background: #ffffff;
+}
+
+.db-page .db-week-info-card>h4 {
+    grid-column: 1 / -1;
+    margin: 0 0 2px;
+    padding: 0 0 12px;
+    border-bottom: 1px solid #e9eef7;
+    color: #172b4d;
+    font-size: 15px;
+}
+
+.db-page .db-week-info-card>.db-info-line {
+    display: flex;
+    min-width: 0;
+    min-height: 86px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 17px;
+    border: 1px solid #e6edf7;
+    border-radius: 12px;
+    background: #f7faff;
+}
+
+.db-page .db-week-info-card>.db-info-line:last-child {
+    border-bottom: 1px solid #e6edf7;
+}
+
+.db-page .db-week-info-card>.db-info-line span {
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+.db-page .db-week-info-card>.db-info-line b {
+    max-width: 100%;
+    color: #172b4d;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: left;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.db-page .db-week-info-card>.db-info-line:nth-of-type(3) b,
+.db-page .db-week-info-card>.db-info-line:nth-of-type(4) b {
+    color: #1d4ed8;
+}
+
+@media (max-width: 600px) {
+    .db-page .db-week-info-card {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 14px;
+    }
+    .db-page .db-week-info-card>.db-info-line {
+        min-height: 74px;
+    }
+}
+
+
+/* Thông tin tuần này: 3 ô trên cùng một hàng */
+
+.week-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+}
+
+.week-info-grid>* {
+    min-width: 0;
+}
+
+
+/* Màn hình nhỏ: tự động xuống hàng */
+
+@media (max-width: 768px) {
+    .week-info-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* Thông tin tuần này - hiển thị 3 cột */
+
+.week-info-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px;
+    width: 100%;
+}
+
+.week-info-grid>* {
+    min-width: 0;
+}
+
+
+/* Tablet */
+
+@media (max-width: 900px) {
+    .week-info-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+
+
+/* Điện thoại */
+
+@media (max-width: 600px) {
+    .week-info-grid {
+        grid-template-columns: 1fr !important;
     }
 }

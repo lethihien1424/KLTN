@@ -958,6 +958,8 @@
 //   );
 // }
 /// frontend/src/components/dashboard/DashboardBase.tsx
+/// frontend/src/components/dashboard/DashboardBase.tsx
+/// frontend/src/components/dashboard/DashboardBase.tsx
 import {
   createContext,
   useCallback,
@@ -1559,10 +1561,10 @@ export default function DashboardBase({
       );
       const expanded = !closedGroups[item.id];
       return (
-        <div key={item.id}>
+        <div key={item.id} className="dashboard-nav-group">
           <button
             type="button"
-            className={`dashboard-nav-item${containsActive ? " active" : ""}`}
+            className={`dashboard-nav-item dashboard-nav-group-toggle${containsActive ? " dashboard-nav-group-current" : ""}`}
             aria-expanded={expanded}
             onClick={() => setClosedGroups(current => ({
               ...current, [item.id]: !current[item.id],
@@ -1570,9 +1572,13 @@ export default function DashboardBase({
           >
             <span className="dashboard-nav-icon">{item.icon ?? <FileTextOutlined />}</span>
             <span className="dashboard-nav-label">{item.label}</span>
-            <span aria-hidden="true">{expanded ? "⌄" : "›"}</span>
+            <span className={`dashboard-nav-chevron${expanded ? " is-expanded" : ""}`} aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m5 3 5 5-5 5" />
+              </svg>
+            </span>
           </button>
-          <div hidden={!expanded} style={{ paddingLeft: 12 }}>
+          <div className="dashboard-nav-children" hidden={!expanded}>
             {item.children.map(renderMenuItem)}
           </div>
         </div>

@@ -10,7 +10,7 @@
     overflow: hidden;
 }
 
-.dashboard-app > .dashboard-session-error {
+.dashboard-app>.dashboard-session-error {
     flex-shrink: 0;
 }
 
@@ -104,8 +104,10 @@
     overflow: visible;
 }
 
+
 /* Keep the menu's natural height inside the sidebar scroll area. */
-.dashboard-sidebar > * {
+
+.dashboard-sidebar>* {
     flex-shrink: 0;
 }
 
@@ -210,16 +212,16 @@
     height: 38px;
     border: 0;
     border-radius: 50%;
-    background: #f1f5f9;
-    color: #334155;
+    background: #fff1f2;
+    color: #f43f5e;
     font-size: 16px;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .dashboard-topbar-logout:hover:not(:disabled) {
-    background: #fff1f2;
-    color: #e11d48;
+    background: #ffe4e6;
+    color: #be123c;
 }
 
 .dashboard-topbar-logout:disabled {
@@ -265,7 +267,7 @@
     font-size: 18px;
 }
 
-.dashboard-confirm-dialog > p {
+.dashboard-confirm-dialog>p {
     margin: 10px 0 22px;
     color: #64748b;
     font-size: 14px;
@@ -308,6 +310,7 @@
     background: #e11d48;
     color: #fff;
 }
+
 .dashboard-content {
     box-sizing: border-box;
     display: flex;
@@ -1247,4 +1250,70 @@
     padding: 10px 16px;
     background: #fef2f2;
     color: #991b1b;
+}
+
+
+/* Sidebar menu-only overrides. No global layout or permission changes. */
+
+.dashboard-sidebar .dashboard-nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.dashboard-sidebar .dashboard-nav-group-toggle {
+    flex-shrink: 0;
+}
+
+
+/* Highlight the actual selected child, not both parent and child. */
+
+.dashboard-sidebar .dashboard-nav-group-toggle.dashboard-nav-group-current {
+    background: transparent;
+    color: #1d4ed8;
+    font-weight: 600;
+}
+
+.dashboard-sidebar .dashboard-nav-group-toggle.dashboard-nav-group-current .dashboard-nav-icon {
+    color: #2563eb;
+}
+
+.dashboard-sidebar .dashboard-nav-group-toggle:hover {
+    background: #f8fafc;
+}
+
+.dashboard-sidebar .dashboard-nav-children {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 12px;
+    min-width: 0;
+}
+
+.dashboard-sidebar .dashboard-nav-children[hidden] {
+    display: none;
+}
+
+.dashboard-sidebar .dashboard-nav-children>.dashboard-nav-item {
+    flex-shrink: 0;
+}
+
+.dashboard-sidebar .dashboard-nav-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    margin-left: auto;
+    transition: transform 0.18s ease;
+}
+
+.dashboard-sidebar .dashboard-nav-chevron.is-expanded {
+    transform: rotate(90deg);
+}
+
+.dashboard-sidebar .dashboard-nav-chevron svg {
+    display: block;
 }

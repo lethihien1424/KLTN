@@ -1,4 +1,4 @@
-// ////  D:\KLTN\KLTN\frontend\src\pages\auth\PhanQuyenPage.tsx
+// //D:\KLTN_511\KLTN\frontend\src\pages\auth\PhanQuyenPage.tsx
 // import { useAuth } from "../../auth/AuthContext";
 // import {
 //   useEffect,
@@ -78,17 +78,6 @@
 //   "XUAT_EXCEL",
 // ];
 
-// const ADMIN_REQUIRED_KEYS = new Set([
-//   "phan_quyen:XEM",
-//   "phan_quyen:THEM",
-//   "phan_quyen:SUA",
-//   "phan_quyen:XOA",
-//   "tai_khoan:XEM",
-//   "tai_khoan:THEM",
-//   "tai_khoan:SUA",
-//   "tai_khoan:XOA",
-// ]);
-
 // function permissionKey(
 //   feature: string,
 //   action: string,
@@ -151,7 +140,7 @@
 //   children,
 //   bare = false,
 // }: {
-//   title: string;
+//   title: ReactNode;
 //   subtitle: string;
 //   busy: boolean;
 //   onClose: () => void;
@@ -248,7 +237,7 @@
 //       <div
 //         ref={dialogRef}
 //         className={
-//           "pqm-modal" + (bare ? " pqm-modal-confirm" : "")
+//           "pqm-modal" + (bare ? " pqm-modal-confirm" : " pqm-modal-editor")
 //         }
 //         role="dialog"
 //         aria-modal="true"
@@ -311,6 +300,7 @@
 //   const [page, setPage] = useState(1);
 //   const [pageSize, setPageSize] = useState(7);
 //   const [featureSearch, setFeatureSearch] = useState("");
+//   const [featureTab, setFeatureTab] = useState<"all" | "selected">("all");
 
 //   const [mode, setMode] = useState<Mode | null>(null);
 //   const [editing, setEditing] =
@@ -482,8 +472,10 @@
 //   const query = featureSearch.trim().toLocaleLowerCase("vi");
 //   const filteredSections = permissionSections.map(group => {
 //     const matchesGroup = group.ten.toLocaleLowerCase("vi").includes(query);
-//     return { ...group, children: group.children.filter(item => matchesGroup ||
-//       `${item.feature.ma} ${item.feature.ten}`.toLocaleLowerCase("vi").includes(query)) };
+//     return { ...group, children: group.children.filter(item =>
+//       (matchesGroup || `${item.feature.ma} ${item.feature.ten}`.toLocaleLowerCase("vi").includes(query)) &&
+//       (featureTab === "all" || item.feature.thao_tac.some(action => selected.has(permissionKey(item.feature.ma, action))))
+//     ) };
 //   }).filter(group => group.children.length > 0);
 //   const visibleFeatures = [...new Map(filteredSections.flatMap(group =>
 //     group.children.map(item => [item.feature.ma, item.feature] as const)
@@ -532,7 +524,6 @@
 //     }
 //     return counts;
 //   }, [accounts]);
-//   const appliesToAdmin = roles.includes("ADMIN");
 //   const adminRoleLocked =
 //     editing?.vai_tro.includes("ADMIN") || false;
 
@@ -577,6 +568,7 @@
 //     setSelected(new Set());
 //     setRolesOpen(false);
 //     setFeatureSearch("");
+//     setFeatureTab("all");
 //     setFormError("");
 //     setMode("create");
 //   }
@@ -619,6 +611,7 @@
 
 //       setRolesOpen(false);
 //       setFeatureSearch("");
+//     setFeatureTab("all");
 //       setFormError("");
 //       setMode(nextMode);
 //     } catch (cause) {
@@ -632,22 +625,14 @@
 //     }
 //   }
 
-//   function isProtected(key: string) {
-//     return (
-//       appliesToAdmin &&
-//       ADMIN_REQUIRED_KEYS.has(key)
-//     );
+//   function isProtected(_key: string): boolean {
+//     return false;
 //   }
 
 //   function normalizeSelection(
 //     source: Set<string>,
 //   ): Set<string> {
 //     const result = new Set(source);
-
-//     // Giữ các quyền thiết yếu cho nhóm áp dụng Admin.
-//     if (appliesToAdmin) {
-//       ADMIN_REQUIRED_KEYS.forEach(key => result.add(key));
-//     }
 
 //     // Có thao tác khác thì phải có XEM.
 //     for (const feature of catalog?.chuc_nang || []) {
@@ -681,15 +666,6 @@
 
 //     setRoles(nextRoles);
 
-//     if (nextRoles.includes("ADMIN")) {
-//       setSelected(previous => {
-//         const next = new Set(previous);
-
-//         ADMIN_REQUIRED_KEYS.forEach(key => next.add(key));
-
-//         return next;
-//       });
-//     }
 //   }
 
 //   function removeKey(
@@ -1081,11 +1057,10 @@
 //       {mode && catalog && (
 //         <Modal
 //           title={
-//             mode === "create"
-//               ? "Thêm quyền mới"
-//               : mode === "edit"
-//                 ? "Chỉnh sửa quyền"
-//                 : "Xem chi tiết quyền"
+//             <>
+//               {mode === "create" ? "Thêm quyền mới" : mode === "edit" ? "Chỉnh sửa quyền" : "Xem chi tiết quyền"}
+//               {editing && <span className="pqm-title-code">{editing.ma}</span>}
+//             </>
 //           }
 //           subtitle={
 //             isView
@@ -1099,18 +1074,9 @@
 //             className={`pqm-form${isView ? " pqm-locked" : ""}`}
 //             onSubmit={handleSave}
 //           >
-//             <div className="pqm-body">
-//               <section className="pqm-card">
-//                 <div className="pqm-card-head">
-//                   <h3>Thông tin quyền</h3>
-
-//                   {editing && (
-//                     <span className="pqm-tag">
-//                       {editing.ma}
-//                     </span>
-//                   )}
-//                 </div>
-
+//             <div className="pqm-body pqm-editor-layout">
+//               <aside className="pqm-sidebar" aria-label="Thông tin nhóm quyền">
+//               <section className="pqm-card pqm-info-card">
 //                 <div className="pqm-grid">
 //                   <label className="pqm-field">
 //                     <span>
@@ -1155,6 +1121,7 @@
 //                   type="button"
 //                   className="pqm-role-toggle"
 //                   aria-expanded={rolesOpen}
+//                   aria-controls="pqm-role-options"
 //                   onClick={() => setRolesOpen(value => !value)}
 //                 >
 //                   <DownOutlined
@@ -1169,7 +1136,7 @@
 //                 </button>
 
 //                 {rolesOpen && (
-//                   <div className="pqm-role-grid">
+//                   <div className="pqm-role-grid" id="pqm-role-options">
 //                     {catalog.vai_tro.map(role => (
 //                       <label
 //                         key={role.ma}
@@ -1197,7 +1164,7 @@
 //                         />
 
 //                         <div>
-//                           <strong>{role.ten}</strong>
+//                           <strong title={role.ten}>{ROLE_SHORT_NAMES[role.ma] || role.ten}</strong>
 //                           <small>
 //                             {accounts === null
 //                               ? "Đang tải tài khoản"
@@ -1209,14 +1176,43 @@
 //                   </div>
 //                 )}
 
-//                 {appliesToAdmin && rolesOpen && (
-//                   <p className="pqm-note">
-//                     Các quyền quản trị thiết yếu được giữ cố định cho Admin.
-//                   </p>
-//                 )}
 //               </section>
 
-//               <section className="pqm-card">
+//               {isView && editing && (
+//                 <section className="pqm-card">
+//                   <div className="pqm-card-head">
+//                     <h3>Thông tin ghi nhận</h3>
+//                   </div>
+
+//                   <dl className="pqm-audit">
+//                     <div>
+//                       <dt>Người tạo</dt>
+//                       <dd>{editing.nguoi_tao || "—"}</dd>
+//                     </div>
+
+//                     <div>
+//                       <dt>Người cập nhật</dt>
+//                       <dd>{editing.nguoi_cap_nhat || "—"}</dd>
+//                     </div>
+
+//                     <div>
+//                       <dt>Thời gian tạo</dt>
+//                       <dd>
+//                         {formatDate(editing.thoi_gian_tao)}
+//                       </dd>
+//                     </div>
+
+//                     <div>
+//                       <dt>Thời gian cập nhật</dt>
+//                       <dd>
+//                         {formatDate(editing.thoi_gian_cap_nhat)}
+//                       </dd>
+//                     </div>
+//                   </dl>
+//                 </section>
+//               )}
+//               </aside>
+//               <section className="pqm-card pqm-permissions-panel" aria-label="Chức năng và thao tác">
 //                 <div className="pqm-matrix-head">
 //                   <div>
 //                     <h3>Chức năng và thao tác</h3>
@@ -1238,6 +1234,14 @@
 //                       }
 //                     />
 
+//                     <div className="pqm-filter-tabs" role="group" aria-label="Lọc chức năng">
+//                       <button type="button" aria-pressed={featureTab === "all"}
+//                         className={featureTab === "all" ? "is-active" : ""}
+//                         onClick={() => setFeatureTab("all")}>Tất cả</button>
+//                       <button type="button" aria-pressed={featureTab === "selected"}
+//                         className={featureTab === "selected" ? "is-active" : ""}
+//                         onClick={() => setFeatureTab("selected")}>Đã chọn</button>
+//                     </div>
 //                     {!isView && (
 //                       <label className="pqm-select-all">
 //                         <TriCheckbox
@@ -1247,17 +1251,21 @@
 //                           disabled={busy}
 //                           onChange={() => toggleKeys(allKeys)}
 //                         />
-//                         Tất cả
+//                         Chọn tất cả
 //                       </label>
 //                     )}
 //                   </div>
 //                 </div>
 
-//                 <div className="pqm-table-scroll">
-//                   <table className="pqm-matrix">
+//                 <div className="pqm-table-scroll" tabIndex={0} role="region" aria-label="Bảng phân quyền, cuộn để xem thêm chức năng">
+//                   <table className="pqm-matrix" style={{ minWidth: `${240 + actions.length * 78}px` }}>
+//                     <colgroup>
+//                       <col style={{ width: 240 }} />
+//                       {actions.map(action => <col key={action.ma} style={{ width: 78 }} />)}
+//                     </colgroup>
 //                     <thead>
 //                       <tr>
-//                         <th>Chức năng</th>
+//                         <th scope="col">Chức năng</th>
 
 //                         {actions.map(action => {
 //                           const keys = visibleFeatures
@@ -1269,9 +1277,8 @@
 //                             );
 
 //                           return (
-//                             <th key={action.ma}>
-//                               <span>{action.ten}</span>
-
+//                             <th key={action.ma} scope="col">
+//                               <label className="pqm-action-heading">
 //                               <TriCheckbox
 //                                 label={`Chọn cột ${action.ten}`}
 //                                 checked={
@@ -1288,6 +1295,8 @@
 //                                 }
 //                                 onChange={() => toggleKeys(keys)}
 //                               />
+//                               <span className="pqm-action-name">{action.ten}</span>
+//                               </label>
 //                             </th>
 //                           );
 //                         })}
@@ -1423,7 +1432,7 @@
 //                             colSpan={actions.length + 1}
 //                             className="pqm-empty"
 //                           >
-//                             Không tìm thấy chức năng.
+//                             {featureTab === "selected" ? "Chưa có chức năng đã chọn phù hợp." : "Không tìm thấy chức năng."}
 //                           </td>
 //                         </tr>
 //                       )}
@@ -1432,42 +1441,10 @@
 //                 </div>
 //               </section>
 
-//               {isView && editing && (
-//                 <section className="pqm-card">
-//                   <div className="pqm-card-head">
-//                     <h3>Thông tin ghi nhận</h3>
-//                   </div>
 
-//                   <dl className="pqm-audit">
-//                     <div>
-//                       <dt>Người tạo</dt>
-//                       <dd>{editing.nguoi_tao || "—"}</dd>
-//                     </div>
-
-//                     <div>
-//                       <dt>Người cập nhật</dt>
-//                       <dd>{editing.nguoi_cap_nhat || "—"}</dd>
-//                     </div>
-
-//                     <div>
-//                       <dt>Thời gian tạo</dt>
-//                       <dd>
-//                         {formatDate(editing.thoi_gian_tao)}
-//                       </dd>
-//                     </div>
-
-//                     <div>
-//                       <dt>Thời gian cập nhật</dt>
-//                       <dd>
-//                         {formatDate(editing.thoi_gian_cap_nhat)}
-//                       </dd>
-//                     </div>
-//                   </dl>
-//                 </section>
-//               )}
 
 //               {formError && (
-//                 <div className="pqm-error" role="alert">
+//                 <div className="pqm-error pqm-editor-error" role="alert">
 //                   {formError}
 //                 </div>
 //               )}
@@ -1593,7 +1570,8 @@
 //   );
 // }
 
-////  D:\KLTN\KLTN\frontend\src\pages\auth\PhanQuyenPage.tsx
+//D:\KLTN_511\KLTN\frontend\src\pages\auth\PhanQuyenPage.tsx
+//D:\KLTN_511\KLTN\frontend\src\pages\auth\PhanQuyenPage.tsx
 import { useAuth } from "../../auth/AuthContext";
 import {
   useEffect,
@@ -1735,7 +1713,7 @@ function Modal({
   children,
   bare = false,
 }: {
-  title: string;
+  title: ReactNode;
   subtitle: string;
   busy: boolean;
   onClose: () => void;
@@ -1832,7 +1810,7 @@ function Modal({
       <div
         ref={dialogRef}
         className={
-          "pqm-modal" + (bare ? " pqm-modal-confirm" : "")
+          "pqm-modal" + (bare ? " pqm-modal-confirm" : " pqm-modal-editor")
         }
         role="dialog"
         aria-modal="true"
@@ -1895,6 +1873,7 @@ export default function PhanQuyenPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(7);
   const [featureSearch, setFeatureSearch] = useState("");
+  const [featureTab, setFeatureTab] = useState<"all" | "selected">("all");
 
   const [mode, setMode] = useState<Mode | null>(null);
   const [editing, setEditing] =
@@ -1908,13 +1887,15 @@ export default function PhanQuyenPage() {
   const [selected, setSelected] =
     useState<Set<string>>(new Set());
 
-  const [rolesOpen, setRolesOpen] = useState(false);
+  const [visualOnlyChecks, setVisualOnlyChecks] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [openingId, setOpeningId] =
     useState<string | null>(null);
 
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
+
+  useEffect(() => { setVisualOnlyChecks(new Set()); }, [mode, editing?.ma]);
 
   const operationRef = useRef(false);
   const mountedRef = useRef(false);
@@ -2066,8 +2047,10 @@ export default function PhanQuyenPage() {
   const query = featureSearch.trim().toLocaleLowerCase("vi");
   const filteredSections = permissionSections.map(group => {
     const matchesGroup = group.ten.toLocaleLowerCase("vi").includes(query);
-    return { ...group, children: group.children.filter(item => matchesGroup ||
-      `${item.feature.ma} ${item.feature.ten}`.toLocaleLowerCase("vi").includes(query)) };
+    return { ...group, children: group.children.filter(item =>
+      (matchesGroup || `${item.feature.ma} ${item.feature.ten}`.toLocaleLowerCase("vi").includes(query)) &&
+      (featureTab === "all" || item.feature.thao_tac.some(action => selected.has(permissionKey(item.feature.ma, action))))
+    ) };
   }).filter(group => group.children.length > 0);
   const visibleFeatures = [...new Map(filteredSections.flatMap(group =>
     group.children.map(item => [item.feature.ma, item.feature] as const)
@@ -2092,9 +2075,25 @@ export default function PhanQuyenPage() {
       ),
     ) || [];
 
+  // Ô thao tác chưa có trong danh mục chỉ dùng để hiển thị, không gửi API.
+  const visualKeys = catalog
+    ? [
+        ...catalog.chuc_nang.flatMap(feature =>
+          actions.filter(action => !feature.thao_tac.includes(action.ma))
+            .map(action => permissionKey(feature.ma, action.ma)),
+        ),
+        ...permissionSections.flatMap(group =>
+          actions.filter(action => !group.children.some(item =>
+            item.feature.thao_tac.includes(action.ma),
+          )).map(action => `group:${group.ma}:${action.ma}`),
+        ),
+      ]
+    : [];
+
   const allSelected =
     allKeys.length > 0 &&
-    allKeys.every(key => selected.has(key));
+    allKeys.every(key => selected.has(key)) &&
+    visualKeys.every(key => visualOnlyChecks.has(key));
 
   const selectedActionCount = allKeys.filter(
     key => selected.has(key),
@@ -2137,7 +2136,6 @@ export default function PhanQuyenPage() {
 
     setMode(null);
     setEditing(null);
-    setRolesOpen(false);
     setFormError("");
   }
 
@@ -2158,8 +2156,8 @@ export default function PhanQuyenPage() {
     setDescription("");
     setRoles([]);
     setSelected(new Set());
-    setRolesOpen(false);
     setFeatureSearch("");
+    setFeatureTab("all");
     setFormError("");
     setMode("create");
   }
@@ -2200,8 +2198,8 @@ export default function PhanQuyenPage() {
         ),
       );
 
-      setRolesOpen(false);
-      setFeatureSearch("");
+        setFeatureSearch("");
+    setFeatureTab("all");
       setFormError("");
       setMode(nextMode);
     } catch (cause) {
@@ -2287,6 +2285,16 @@ export default function PhanQuyenPage() {
     }
   }
 
+  function toggleVisualOnly(key: string) {
+    if (isView || operationRef.current) return;
+    setVisualOnlyChecks(previous => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
   function togglePermission(
     featureCode: string,
     action: string,
@@ -2307,6 +2315,27 @@ export default function PhanQuyenPage() {
       }
 
       return normalizeSelection(next);
+    });
+  }
+
+  function toggleAllPermissions() {
+    if (isView || operationRef.current || busy || allKeys.length === 0) return;
+    const shouldSelect = !allSelected;
+    setSelected(previous => {
+      const next = new Set(previous);
+      for (const key of allKeys) {
+        if (shouldSelect) next.add(key);
+        else removeKey(next, key);
+      }
+      return normalizeSelection(next);
+    });
+    setVisualOnlyChecks(previous => {
+      const next = new Set(previous);
+      for (const key of visualKeys) {
+        if (shouldSelect) next.add(key);
+        else next.delete(key);
+      }
+      return next;
     });
   }
 
@@ -2647,11 +2676,10 @@ export default function PhanQuyenPage() {
       {mode && catalog && (
         <Modal
           title={
-            mode === "create"
-              ? "Thêm quyền mới"
-              : mode === "edit"
-                ? "Chỉnh sửa quyền"
-                : "Xem chi tiết quyền"
+            <>
+              {mode === "create" ? "Thêm quyền mới" : mode === "edit" ? "Chỉnh sửa quyền" : "Xem chi tiết quyền"}
+              {editing && <span className="pqm-title-code">{editing.ma}</span>}
+            </>
           }
           subtitle={
             isView
@@ -2665,18 +2693,14 @@ export default function PhanQuyenPage() {
             className={`pqm-form${isView ? " pqm-locked" : ""}`}
             onSubmit={handleSave}
           >
-            <div className="pqm-body">
-              <section className="pqm-card">
-                <div className="pqm-card-head">
-                  <h3>Thông tin quyền</h3>
-
-                  {editing && (
-                    <span className="pqm-tag">
-                      {editing.ma}
-                    </span>
-                  )}
-                </div>
-
+            <div className="pqm-body pqm-editor-layout">
+              <aside className="pqm-sidebar" aria-label="Thông tin nhóm quyền">
+              <div className="pqm-sidebar-intro">
+                <span className="pqm-sidebar-kicker">THÔNG TIN NHÓM QUYỀN</span>
+                <h3>Thiết lập quyền</h3>
+                <p>Đặt tên nhóm và chọn những vai trò được áp dụng.</p>
+              </div>
+              <section className="pqm-card pqm-info-card">
                 <div className="pqm-grid">
                   <label className="pqm-field">
                     <span>
@@ -2717,25 +2741,24 @@ export default function PhanQuyenPage() {
               </section>
 
               <section className="pqm-card">
-                <button
-                  type="button"
-                  className="pqm-role-toggle"
-                  aria-expanded={rolesOpen}
-                  onClick={() => setRolesOpen(value => !value)}
-                >
-                  <DownOutlined
-                    className={
-                      rolesOpen
-                        ? "pqm-chevron-open"
-                        : "pqm-chevron"
-                    }
-                  />
+                <div className="pqm-role-toggle pqm-role-heading">
                   <strong>Áp dụng cho vai trò</strong>
-                  <span className="pqm-role-toggle-count">{roles.length === 0 ? "Chưa chọn" : `${roles.length} vai trò đã chọn`}</span>
-                </button>
+                  <span className="pqm-role-toggle-count">
+                    {roles.length === 0 ? "Chưa chọn vai trò" : `${roles.length} vai trò đã chọn`}
+                  </span>
+                </div>
 
-                {rolesOpen && (
-                  <div className="pqm-role-grid">
+                {roles.length > 0 && (
+                  <div className="pqm-selected-roles" aria-label="Các vai trò đã chọn">
+                    {roles.map(role => (
+                      <span key={role} className="pqm-selected-role">
+                        {ROLE_SHORT_NAMES[role] || roleName(role)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pqm-role-grid" id="pqm-role-options">
                     {catalog.vai_tro.map(role => (
                       <label
                         key={role.ma}
@@ -2763,7 +2786,7 @@ export default function PhanQuyenPage() {
                         />
 
                         <div>
-                          <strong>{role.ten}</strong>
+                          <strong title={role.ten}>{ROLE_SHORT_NAMES[role.ma] || role.ten}</strong>
                           <small>
                             {accounts === null
                               ? "Đang tải tài khoản"
@@ -2773,11 +2796,44 @@ export default function PhanQuyenPage() {
                       </label>
                     ))}
                   </div>
-                )}
 
               </section>
 
-              <section className="pqm-card">
+              {isView && editing && (
+                <section className="pqm-card">
+                  <div className="pqm-card-head">
+                    <h3>Thông tin ghi nhận</h3>
+                  </div>
+
+                  <dl className="pqm-audit">
+                    <div>
+                      <dt>Người tạo</dt>
+                      <dd>{editing.nguoi_tao || "—"}</dd>
+                    </div>
+
+                    <div>
+                      <dt>Người cập nhật</dt>
+                      <dd>{editing.nguoi_cap_nhat || "—"}</dd>
+                    </div>
+
+                    <div>
+                      <dt>Thời gian tạo</dt>
+                      <dd>
+                        {formatDate(editing.thoi_gian_tao)}
+                      </dd>
+                    </div>
+
+                    <div>
+                      <dt>Thời gian cập nhật</dt>
+                      <dd>
+                        {formatDate(editing.thoi_gian_cap_nhat)}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+              )}
+              </aside>
+              <section className="pqm-card pqm-permissions-panel" aria-label="Chức năng và thao tác">
                 <div className="pqm-matrix-head">
                   <div>
                     <h3>Chức năng và thao tác</h3>
@@ -2799,26 +2855,38 @@ export default function PhanQuyenPage() {
                       }
                     />
 
+                    <div className="pqm-filter-tabs" role="group" aria-label="Lọc chức năng">
+                      <button type="button" aria-pressed={featureTab === "all"}
+                        className={featureTab === "all" ? "is-active" : ""}
+                        onClick={() => setFeatureTab("all")}>Tất cả</button>
+                      <button type="button" aria-pressed={featureTab === "selected"}
+                        className={featureTab === "selected" ? "is-active" : ""}
+                        onClick={() => setFeatureTab("selected")}>Đã chọn</button>
+                    </div>
                     {!isView && (
                       <label className="pqm-select-all">
                         <TriCheckbox
                           label="Chọn tất cả chức năng và thao tác"
                           checked={allSelected}
-                          partial={selectedActionCount > 0}
+                          partial={!allSelected && (selectedActionCount > 0 || visualOnlyChecks.size > 0)}
                           disabled={busy}
-                          onChange={() => toggleKeys(allKeys)}
+                          onChange={toggleAllPermissions}
                         />
-                        Tất cả
+                        Chọn tất cả
                       </label>
                     )}
                   </div>
                 </div>
 
-                <div className="pqm-table-scroll">
-                  <table className="pqm-matrix">
+                <div className="pqm-table-scroll" tabIndex={0} role="region" aria-label="Bảng phân quyền, cuộn để xem thêm chức năng">
+                  <table className="pqm-matrix" style={{ minWidth: `${240 + actions.length * 78}px` }}>
+                    <colgroup>
+                      <col style={{ width: 240 }} />
+                      {actions.map(action => <col key={action.ma} style={{ width: 78 }} />)}
+                    </colgroup>
                     <thead>
                       <tr>
-                        <th>Chức năng</th>
+                        <th scope="col">Chức năng</th>
 
                         {actions.map(action => {
                           const keys = visibleFeatures
@@ -2830,9 +2898,8 @@ export default function PhanQuyenPage() {
                             );
 
                           return (
-                            <th key={action.ma}>
-                              <span>{action.ten}</span>
-
+                            <th key={action.ma} scope="col">
+                              <label className="pqm-action-heading">
                               <TriCheckbox
                                 label={`Chọn cột ${action.ten}`}
                                 checked={
@@ -2849,6 +2916,8 @@ export default function PhanQuyenPage() {
                                 }
                                 onChange={() => toggleKeys(keys)}
                               />
+                              <span className="pqm-action-name">{action.ten}</span>
+                              </label>
                             </th>
                           );
                         })}
@@ -2885,7 +2954,12 @@ export default function PhanQuyenPage() {
                                     checked={keys.every(key => selected.has(key))}
                                     partial={keys.some(key => selected.has(key))}
                                     disabled={isView || busy}
-                                    onChange={() => toggleKeys(keys)} /> : <span className="pqm-dash">—</span>}
+                                    onChange={() => toggleKeys(keys)} /> : <input type="checkbox"
+                                    checked={visualOnlyChecks.has(`group:${row.group.ma}:${action.ma}`)}
+                                    disabled={isView || busy}
+                                    aria-label={`${row.group.ten}: ${action.ten}`}
+                                    title="Chỉ đánh dấu trên giao diện; thao tác này chưa có trong danh mục quyền"
+                                    onChange={() => toggleVisualOnly(`group:${row.group.ma}:${action.ma}`)} />}
                                 </td>;
                               })}
                             </tr>
@@ -2967,9 +3041,12 @@ export default function PhanQuyenPage() {
                                       }
                                     />
                                   ) : (
-                                    <span className="pqm-dash">
-                                      —
-                                    </span>
+                                    <input type="checkbox"
+                                      checked={visualOnlyChecks.has(key)}
+                                      disabled={isView || busy}
+                                      aria-label={`${feature.ten}: ${action.ten}`}
+                                      title="Chỉ đánh dấu trên giao diện; thao tác này chưa có trong danh mục quyền"
+                                      onChange={() => toggleVisualOnly(key)} />
                                   )}
                                 </td>
                               );
@@ -2984,7 +3061,7 @@ export default function PhanQuyenPage() {
                             colSpan={actions.length + 1}
                             className="pqm-empty"
                           >
-                            Không tìm thấy chức năng.
+                            {featureTab === "selected" ? "Chưa có chức năng đã chọn phù hợp." : "Không tìm thấy chức năng."}
                           </td>
                         </tr>
                       )}
@@ -2993,42 +3070,10 @@ export default function PhanQuyenPage() {
                 </div>
               </section>
 
-              {isView && editing && (
-                <section className="pqm-card">
-                  <div className="pqm-card-head">
-                    <h3>Thông tin ghi nhận</h3>
-                  </div>
 
-                  <dl className="pqm-audit">
-                    <div>
-                      <dt>Người tạo</dt>
-                      <dd>{editing.nguoi_tao || "—"}</dd>
-                    </div>
-
-                    <div>
-                      <dt>Người cập nhật</dt>
-                      <dd>{editing.nguoi_cap_nhat || "—"}</dd>
-                    </div>
-
-                    <div>
-                      <dt>Thời gian tạo</dt>
-                      <dd>
-                        {formatDate(editing.thoi_gian_tao)}
-                      </dd>
-                    </div>
-
-                    <div>
-                      <dt>Thời gian cập nhật</dt>
-                      <dd>
-                        {formatDate(editing.thoi_gian_cap_nhat)}
-                      </dd>
-                    </div>
-                  </dl>
-                </section>
-              )}
 
               {formError && (
-                <div className="pqm-error" role="alert">
+                <div className="pqm-error pqm-editor-error" role="alert">
                   {formError}
                 </div>
               )}

@@ -1,31 +1,19 @@
+//D:\KLTN_511\KLTN\frontend\src\pages\dashboard\DashboardBoards.tsx
+// import ProductConsumptionDashboard from "./ProductConsumptionDashboard";
+//D:\KLTN_511\KLTN\frontend\src\pages\dashboard\DashboardBoards.tsx
+import ProductConsumptionDashboard from "./ProductConsumptionDashboard";
+import ProductCatalogDashboard from "./ProductCatalogDashboard";
+import { canViewDashboard, productDashboardMode } from "../../auth/dashboardPolicy";
+//D:\KLTN_511\KLTN\frontend\src\pages\dashboard\DashboardBoards.tsx
 import { useCallback, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
-import { canViewDashboard } from "../../auth/dashboardPolicy";
 import { layLichSuDuBao, layChiTietDuBao } from "../../services/duBaoService";
 import {
-  fetchOrderUsage, fetchMaterialDemandStats, fetchSupplierMaterialsStats,
+  fetchMaterialDemandStats, fetchSupplierMaterialsStats,
   fetchSupplierScores, fetchSupplierSuggestionStats, fetchAccountStatistics,
 } from "../../services/dashboardService";
 import { ChartCard, Frame, finite, useBoardData, useUnit, UnitSelect } from "./DashboardVisuals";
 
-function formatDateInput(value: Date) {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const day = String(value.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function currentWeekRange() {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  return {
-    from: formatDateInput(start),
-    to: formatDateInput(end),
-  };
-}
 const getHistory = () => layLichSuDuBao();
 function ForecastDetail({ code }: { code: string }) {
   const fetcher = useCallback(() => layChiTietDuBao(code), [code]);
@@ -36,7 +24,7 @@ function ForecastDetail({ code }: { code: string }) {
   const weeks = product?.ket_qua ?? [];
   return <Frame resource={resource} note={`Kết quả lần dự báo ${code}. Kỳ tham chiếu không phải lượng thực tế tương lai.`}>
     <div className="dv-filters"><label className="dv-field">Sản phẩm<select value={product?.ma_san_pham ?? ""} onChange={e => setSelected(e.target.value)}>{products.map(p => <option key={p.ma_san_pham} value={p.ma_san_pham}>{p.ten_san_pham || p.ma_san_pham}</option>)}</select></label></div>
-    <div className="dv-grid">
+    <div className="dv-grid dv-forecast-grid">
       <ChartCard title="Dự báo và kỳ tham chiếu theo tuần" kind="line" labels={weeks.map(w => `${w.tu_ngay} – ${w.den_ngay}`)} series={[{ label: "Dự báo", values: weeks.map(w => w.so_luong_du_bao) }, { label: "Kỳ tham chiếu", values: weeks.map(w => w.ky_truoc ?? null) }]} />
       <ChartCard title="Chênh lệch theo tuần" note="Dự báo trừ kỳ tham chiếu; bỏ trống khi chưa có tham chiếu." labels={weeks.map(w => w.tu_ngay)} series={[{ label: "Chênh lệch", values: weeks.map(w => w.ky_truoc == null ? null : w.so_luong_du_bao - w.ky_truoc) }]} />
       <ChartCard title="Nhu cầu theo sản phẩm" labels={products.map(p => p.ten_san_pham || p.ma_san_pham)} series={[{ label: "Lượng dự báo", values: products.map(p => p.tong_du_bao ?? p.ket_qua.reduce((s, w) => s + w.so_luong_du_bao, 0)) }]} horizontal />
@@ -76,66 +64,11 @@ export function ForecastDemandBoard() {
 }
 
 export function SalesBoard() {
-  const [period, setPeriod] = useState<"tuan" | "thang" | "nam">("thang");
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [month, setMonth] = useState(new Date().getMonth() + 1);
-  const [weekRange, setWeekRange] = useState(currentWeekRange);
-  const labels = {
-    period: "K\u1ef3 b\u00e1n h\u00e0ng",
-    week: "Tu\u1ea7n",
-    month: "Th\u00e1ng",
-    year: "N\u0103m",
-    from: "T\u1eeb ng\u00e0y",
-    to: "\u0110\u1ebfn ng\u00e0y",
-    productUnit: "\u0110\u01a1n v\u1ecb s\u1ea3n ph\u1ea9m",
-    materialUnit: "\u0110\u01a1n v\u1ecb nguy\u00ean li\u1ec7u",
-    mostSold: "S\u1ea3n ph\u1ea9m b\u00e1n nhi\u1ec1u nh\u1ea5t",
-    leastSold: "S\u1ea3n ph\u1ea9m b\u00e1n \u00edt nh\u1ea5t",
-    formula: "C\u00f4ng th\u1ee9c \u0111\u01b0\u1ee3c s\u1eed d\u1ee5ng nhi\u1ec1u nh\u1ea5t",
-    material: "Nguy\u00ean li\u1ec7u s\u1eed d\u1ee5ng nhi\u1ec1u nh\u1ea5t",
-    note: "S\u1ed1 li\u1ec7u s\u1ea3n ph\u1ea9m, c\u00f4ng th\u1ee9c v\u00e0 nguy\u00ean li\u1ec7u \u0111\u01b0\u1ee3c t\u00ednh t\u1eeb \u0111\u01a1n h\u00e0ng.",
-    samePeriod: "S\u1ed1 li\u1ec7u \u0111\u01a1n h\u00e0ng c\u00f9ng k\u1ef3",
-    estimate: "\u01af\u1edbc t\u00ednh theo s\u1ed1 s\u1ea3n ph\u1ea9m b\u00e1n v\u00e0 h\u1ec7 s\u1ed1 thu h\u1ed3i c\u1ee7a c\u00f4ng th\u1ee9c.",
-  };
-  const fetcher = useCallback(() => fetchOrderUsage({
-    period_type: period,
-    year,
-    month: period === "thang" ? month : undefined,
-    from_date: period === "tuan" ? weekRange.from : undefined,
-    to_date: period === "tuan" ? weekRange.to : undefined,
-  }), [period, year, month, weekRange.from, weekRange.to]);
-  const resource = useBoardData(fetcher);
-  const products = resource.data?.products ?? [];
-  const formulas = resource.data?.formulas ?? [];
-  const materials = resource.data?.materials ?? [];
-  const { units, unit, setUnit } = useUnit(products.map(row => row.don_vi_tinh));
-  const productRows = products.filter(row => row.don_vi_tinh === unit).sort((a, b) => b.so_luong_ban - a.so_luong_ban);
-  const materialUnits = [...new Set(materials.map(row => row.don_vi_do_luong))].sort();
-  const [materialUnit, setMaterialUnit] = useState("");
-  const selectedMaterialUnit = materialUnits.includes(materialUnit) ? materialUnit : materialUnits[0] ?? "";
-  const materialRows = materials.filter(row => row.don_vi_do_luong === selectedMaterialUnit).sort((a, b) => b.so_luong_su_dung - a.so_luong_su_dung);
-  return <>
-    <div className="dv-filters">
-      <label className="dv-field">{labels.period}<select value={period} onChange={event => { const next = event.target.value as typeof period; if (next === "tuan" && period !== "tuan") setWeekRange(currentWeekRange()); setPeriod(next); }}><option value="tuan">{labels.week}</option><option value="thang">{labels.month}</option><option value="nam">{labels.year}</option></select></label>
-      {period === "tuan" ? <>
-        <label className="dv-field">{labels.from}<input type="date" value={weekRange.from} max={weekRange.to} onChange={event => setWeekRange(previous => ({ ...previous, from: event.target.value }))} /></label>
-        <label className="dv-field">{labels.to}<input type="date" value={weekRange.to} min={weekRange.from} onChange={event => setWeekRange(previous => ({ ...previous, to: event.target.value }))} /></label>
-      </> : <>
-        <label className="dv-field">{labels.year}<select value={year} onChange={event => setYear(Number(event.target.value))}>{Array.from({ length: 12 }, (_, index) => new Date().getFullYear() + 1 - index).map(value => <option key={value}>{value}</option>)}</select></label>
-        {period === "thang" && <label className="dv-field">{labels.month}<select value={month} onChange={event => setMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, index) => index + 1).map(value => <option key={value}>{value}</option>)}</select></label>}
-      </>}
-      <label className="dv-field">{labels.productUnit}<select value={unit} onChange={event => setUnit(event.target.value)}>{units.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-      <label className="dv-field">{labels.materialUnit}<select value={selectedMaterialUnit} onChange={event => setMaterialUnit(event.target.value)}>{materialUnits.map(value => <option key={value}>{value}</option>)}</select></label>
-    </div>
-    <Frame resource={resource} note={resource.data ? `${resource.data.period_label} · ${labels.samePeriod}` : labels.note}>
-      <div className="dv-grid">
-        <ChartCard title={labels.mostSold} labels={productRows.slice(0, 8).map(row => row.ten_san_pham)} series={[{ label: `S\u1ed1 l\u01b0\u1ee3ng b\u00e1n (${unit})`, values: productRows.slice(0, 8).map(row => row.so_luong_ban) }]} horizontal />
-        <ChartCard title={labels.leastSold} labels={[...productRows].reverse().slice(0, 8).map(row => row.ten_san_pham)} series={[{ label: `S\u1ed1 l\u01b0\u1ee3ng b\u00e1n (${unit})`, values: [...productRows].reverse().slice(0, 8).map(row => row.so_luong_ban) }]} horizontal />
-        <ChartCard title={labels.formula} note={labels.estimate} labels={formulas.slice(0, 8).map(row => row.ten_cong_thuc)} series={[{ label: "L\u01b0\u1ee3t c\u00f4ng th\u1ee9c \u01b0\u1edbc t\u00ednh", values: formulas.slice(0, 8).map(row => row.so_luong_cong_thuc_su_dung) }]} horizontal />
-        <ChartCard title={labels.material} labels={materialRows.slice(0, 8).map(row => row.ten_nguyen_lieu)} series={[{ label: `L\u01b0\u1ee3ng \u01b0\u1edbc t\u00ednh (${selectedMaterialUnit})`, values: materialRows.slice(0, 8).map(row => row.so_luong_su_dung) }]} horizontal />
-      </div>
-    </Frame>
-  </>;
+  const { user } = useAuth();
+  const mode = productDashboardMode(user.permissions);
+  if (mode === "sales") return <ProductConsumptionDashboard />;
+  if (mode === "catalog") return <ProductCatalogDashboard />;
+  return null;
 }
 
 function SupplyCharts() {
@@ -189,14 +122,87 @@ export function SupplierBoard() {
     {canSeeSuggestions && <div className="dv-supplier-suggestion"><SuggestionCharts /></div>}
   </div>;
 }
+type LoginEvent = {
+  ma_nguoi_dung: string;
+  ten_tai_khoan: string;
+  vai_tro: string;
+  thoi_gian_dang_nhap: string | null;
+};
+
 function AccountCharts() {
-  const resource = useBoardData(fetchAccountStatistics);
+  const [day, setDay] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  });
+  const fetcher = useCallback(() => fetchAccountStatistics(day), [day]);
+  const resource = useBoardData(fetcher);
   const data = resource.data;
-  const roles = [...(data?.vai_tro_distribution ?? [])].sort((a, b) => b.so_luong - a.so_luong);
-  return <Frame resource={resource} note="Phân bổ vai trò, trạng thái và các lần đăng nhập thành công gần đây."><div className="dv-grid">
-    <ChartCard title="Tài khoản theo vai trò" labels={roles.map(r => r.label)} series={[{ label: "Tài khoản", values: roles.map(r => r.so_luong) }]} horizontal />
-    <ChartCard title="Trạng thái tài khoản" kind="donut" labels={["Đang hoạt động", "Ngừng hoạt động"]} series={[{ label: "Tài khoản", values: [data?.dang_hoat_dong ?? 0, data?.ngung_hoat_dong ?? 0] }]} />
-  </div><div className="dv-login"><h3>Đăng nhập gần đây</h3><div className="dv-table"><table><thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Thời gian đăng nhập</th></tr></thead><tbody>{(data?.recent_logins ?? []).map((r, i) => <tr key={`${r.ma_nguoi_dung}:${r.thoi_gian_dang_nhap}:${i}`}><td>{r.ten_tai_khoan}</td><td>{r.vai_tro}</td><td>{Number.isFinite(Date.parse(r.thoi_gian_dang_nhap)) ? new Date(r.thoi_gian_dang_nhap).toLocaleString("vi-VN") : "—"}</td></tr>)}{!data?.recent_logins?.length && <tr><td colSpan={3}>Chưa có lịch sử đăng nhập.</td></tr>}</tbody></table></div></div></Frame>;
+  const rows = data?.thong_ke_dang_nhap ?? [];
+  const summary = data?.tong_ket_dang_nhap;
+  // Bổ sung kiểu dữ liệu cục bộ, không sửa dashboardService của các chức năng khác.
+  const events = ((data as (typeof data & { recent_logins?: LoginEvent[] }) | null)?.recent_logins ?? []);
+  const sortedRows = [...rows].filter(row => row.so_lan_dang_nhap > 0)
+    .sort((a, b) => b.so_lan_dang_nhap - a.so_lan_dang_nhap);
+  const formatTime = (value: string | null) => {
+    if (!value) return "—";
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString("vi-VN", {
+      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
+    });
+  };
+  return <div className="dv-frame">
+    <div className="dv-filters">
+      <label className="dv-field">Ngày thống kê
+        <input type="date" max="9998-12-31" value={day} onChange={event => {
+          if (event.target.value) setDay(event.target.value);
+        }} />
+      </label>
+    </div>
+    <Frame resource={resource} note={`Các lượt đăng nhập thành công ngày ${day.split("-").reverse().join("/")}.`}>
+      {!data?.co_du_lieu_nhat_ky || !summary ? (
+        <p className="dv-state">{data?.co_du_lieu_nhat_ky === false
+          ? "Chưa có bảng nhật ký hoạt động để thống kê."
+          : "API chưa trả đủ dữ liệu thống kê đăng nhập."}</p>
+      ) : <>
+        <div className="dv-kpi-grid">
+          <div className="dv-kpi-card">
+            <div className="dv-kpi-title">Tổng lượt đăng nhập trong ngày</div>
+            <div className="dv-kpi-value">{summary.tong_luot_dang_nhap.toLocaleString("vi-VN")}</div>
+          </div>
+          <div className="dv-kpi-card">
+            <div className="dv-kpi-title">Số tài khoản đã đăng nhập</div>
+            <div className="dv-kpi-value">{summary.so_tai_khoan_da_dang_nhap} / {rows.length}</div>
+          </div>
+        </div>
+        <div className="dv-grid dv-account-grid">
+          <ChartCard title="Tài khoản đăng nhập nhiều nhất trong ngày"
+            note="Xếp hạng giảm dần theo số lượt đăng nhập thành công; rê chuột vào cột để xem số lượt."
+            labels={sortedRows.map(row => `${row.ten_tai_khoan} (${row.ma_nguoi_dung})`)}
+            series={[{ label: "Số lượt đăng nhập", values: sortedRows.map(row => row.so_lan_dang_nhap) }]}
+            horizontal />
+          <div className="dv-login">
+            <h3>Danh sách các lượt đăng nhập trong ngày</h3>
+            <p style={{ color: "#8591a3", fontSize: 11, margin: "6px 0" }}>
+              {events.length.toLocaleString("vi-VN")} lượt đăng nhập thành công · Mới nhất trước
+            </p>
+            <div className="dv-table" style={{ maxHeight: 350 }}>
+              <table>
+                <thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Thời gian đăng nhập</th></tr></thead>
+                <tbody>
+                  {events.map((event, index) => <tr key={`${event.ma_nguoi_dung}-${event.thoi_gian_dang_nhap}-${index}`}>
+                    <td>{event.ten_tai_khoan}<div style={{ color: "#94a3b8", fontSize: 10 }}>{event.ma_nguoi_dung}</div></td>
+                    <td><span className="dv-role-pill">{event.vai_tro}</span></td>
+                    <td style={{ whiteSpace: "nowrap" }}>{formatTime(event.thoi_gian_dang_nhap)}</td>
+                  </tr>)}
+                  {!events.length && <tr><td colSpan={3}>Không có lượt đăng nhập thành công trong ngày đã chọn.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </>}
+    </Frame>
+  </div>;
 }
 export function AdministrationBoard() {
   const { user } = useAuth();

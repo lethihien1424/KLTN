@@ -178,6 +178,7 @@
 # #         return user
 
 # #     return dependency
+###D:\KLTN_511\KLTN\backend\src\dependencies\permission_dependency.py
 from collections.abc import Callable
 
 from fastapi import Depends, HTTPException, status

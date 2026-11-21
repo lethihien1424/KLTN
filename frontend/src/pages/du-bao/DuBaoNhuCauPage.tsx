@@ -1,5 +1,3 @@
-///D:\KLTN\KLTN\frontend\src\pages\du-bao\DuBaoNhuCauPage.tsx
-///D:\KLTN\KLTN\frontend\src\pages\du-bao\DuBaoNhuCauPage.tsx
 import {
   useEffect,
   useMemo,
@@ -20,7 +18,6 @@ import {
   type LichSuDuBao,
   type SanPhamDuBao,
   type SoTuanDuBao,
-  type YeuToDuBao,
 } from "../../services/duBaoService";
 
 // import { getMe } from "../../services/authService";
@@ -307,13 +304,6 @@ function ProductDetail({
   const week = product.ket_qua[weekIndex];
   if (!week) return null;
   const previous = getPrevious(product, weekIndex);
-  const factors: YeuToDuBao[] = week.yeu_to?.length
-    ? week.yeu_to
-    : (product.yeu_to ?? []);
-  const maxFactor = Math.max(
-    1,
-    ...factors.map(factor => Math.abs(factor.so_luong)),
-  );
   return (
     <div className="db-product-expanded">
       <div className="db-product-metrics">
@@ -353,92 +343,78 @@ function ProductDetail({
         {product.dien_giai ||
           "Kết quả được ước lượng từ lịch sử đặt hàng bằng mô hình Prophet."}
       </div>
-      <div className="db-detail-columns">
-        <div className="db-detail-card">
+      <div className="db-detail-columns" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+        <div className="db-detail-card db-week-info-card">
           <h4>Thông tin tuần này</h4>
-          <div className="db-info-line">
-            <span>Ngày lễ trong tuần</span>
-            <b>
-              {week.ngay_le?.length
-                ? week.ngay_le.join(", ")
-                : "Không có"}
-            </b>
-          </div>
-          <div className="db-info-line">
-            <span>Chương trình khuyến mãi</span>
-            <b>
-              {week.chuong_trinh_km
-                ? `${week.chuong_trinh_km}${
-                    week.muc_giam_gia
-                      ? ` (−${fmt((week.muc_giam_gia ?? 0) * 100)}%)`
-                      : ""
-                  }`
-                : "Không có"}
-            </b>
-          </div>
-          <div className="db-info-line">
-            <span>Cùng kỳ năm trước (Seasonal Naive)</span>
-            <b>{fmt(week.cung_ky)}</b>
-          </div>
-          <div className="db-info-line">
-            <span>Sai số Prophet (sMAPE)</span>
-            <b>
-              {evaluation ? `${fmt(evaluation.smape)}%` : "—"}
-            </b>
-          </div>
-        </div>
-        <div className="db-detail-card">
-          <h4>Nguyên nhân thay đổi so với kỳ trước</h4>
-          {factors.length === 0 && (
-            <p className="db-empty-text">
-              {previous === null
-                ? "Chưa có kỳ đối chiếu nên chưa phân tích được nguyên nhân."
-                : "Bản lưu cũ không có phân tích nguyên nhân. Hãy chạy dự báo mới."}
-            </p>
-          )}
-          {factors.map((factor, index) => (
-            <div className="db-factor" key={`${factor.ten}-${index}`}>
-              <div className="db-factor-head">
-                <span>{factor.ten}</span>
-                <b
-                  className={
-                    factor.so_luong > 0
-                      ? "up"
-                      : factor.so_luong < 0
-                        ? "down"
-                        : ""
-                  }
-                >
-                  {fmtSigned(factor.so_luong)} sp
-                </b>
-              </div>
-              <div className="db-factor-track">
-                <div
-                  className={
-                    factor.so_luong < 0 ? "db-bar-down" : "db-bar-up"
-                  }
-                  style={{
-                    width: `${
-                      factor.so_luong === 0
-                        ? 0
-                        : Math.max(
-                            4,
-                            (Math.abs(factor.so_luong) / maxFactor) *
-                              100,
-                          )
-                    }%`,
-                  }}
-                />
-              </div>
-              {factor.dien_giai && <p>{factor.dien_giai}</p>}
+          <style>{`
+            .db-week-info-three-columns .db-info-line {
+              display: flex !important;
+              flex-direction: column !important;
+              align-items: flex-start !important;
+              justify-content: space-between !important;
+              gap: 12px !important;
+              min-height: 88px;
+              padding: 14px 16px !important;
+              background: #f5f8fd;
+              border: 1px solid #e5edf8;
+              border-radius: 10px;
+              box-sizing: border-box;
+              text-align: left !important;
+            }
+            .db-week-info-three-columns .db-info-line > span {
+              display: block;
+              width: 100%;
+              font-size: 12px;
+              color: #64748b;
+            }
+            .db-week-info-three-columns .db-info-line > b {
+              display: block;
+              width: 100%;
+              font-size: 15px;
+              font-weight: 700;
+              color: #0f2749;
+              text-align: left !important;
+              overflow-wrap: anywhere;
+            }
+            @media (max-width: 900px) {
+              .db-week-info-three-columns { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+            }
+            @media (max-width: 600px) {
+              .db-week-info-three-columns { grid-template-columns: 1fr !important; }
+            }
+          `}</style>
+          <div
+            className="db-week-info-three-columns"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+              gap: 10,
+              width: "100%",
+              gridColumn: "1 / -1",
+              minWidth: 0,
+            }}
+          >
+            <div className="db-info-line">
+              <span>Ngày lễ trong tuần</span>
+              <b>{week.ngay_le?.length ? week.ngay_le.join(", ") : "Không có"}</b>
             </div>
-          ))}
-          {factors.length > 0 && (
-            <p className="db-empty-text" style={{ marginTop: 8 }}>
-              Các yếu tố là chênh lệch trước khi làm tròn số lượng,
-              cộng lại bằng tổng chênh lệch của mô hình.
-            </p>
-          )}
+            <div className="db-info-line">
+              <span>Chương trình khuyến mãi</span>
+              <b>
+                {week.chuong_trinh_km
+                  ? `${week.chuong_trinh_km}${
+                      week.muc_giam_gia
+                        ? ` (−${fmt((week.muc_giam_gia ?? 0) * 100)}%)`
+                        : ""
+                    }`
+                  : "Không có"}
+              </b>
+            </div>
+            <div className="db-info-line">
+              <span>Sai số Prophet (sMAPE)</span>
+              <b>{evaluation ? `${fmt(evaluation.smape)}%` : "—"}</b>
+            </div>
+          </div>
         </div>
       </div>
       {product.canh_bao?.map((warning, index) => (
@@ -473,25 +449,15 @@ function ForecastResults({
     return map;
   }, [result]);
   const total = weeks.reduce((sum, week) => sum + week.total, 0);
-  const previousValues = result.ket_qua.map(
-    product => product.tong_ky_truoc,
-  );
-  const hasPrevious =
-    previousValues.length > 0 &&
-    previousValues.every(value => value != null);
-  const previousTotal = hasPrevious
-    ? previousValues.reduce<number>(
-        (sum, value) => sum + (value ?? 0),
-        0,
-      )
-    : null;
-  const firstProduct = result.ket_qua[0];
-  const previousRange =
-    previousTotal !== null &&
-    firstProduct?.tong_ky_truoc_tu_ngay &&
-    firstProduct?.tong_ky_truoc_den_ngay
-      ? ` (thực tế ${shortDate(firstProduct.tong_ky_truoc_tu_ngay)} – ${shortDate(firstProduct.tong_ky_truoc_den_ngay)})`
-      : "";
+  // Dùng tuần thực tế đối chiếu của tuần dự báo đầu tiên.
+  // Tính từ chi tiết để cả các bản ghi lịch sử cũ vẫn hiển thị
+  // nhất quán, không phụ thuộc tong_ky_truoc của snapshot cũ.
+  // Tổng kỳ trước trên bảng = tổng giá trị đối chiếu của tất cả tuần.
+  // Không dùng riêng tuần đầu làm mẫu số tính phần trăm.
+  const previousTotal =
+    weeks.length > 0 && weeks.every(week => week.previous !== null)
+      ? weeks.reduce((sum, week) => sum + (week.previous ?? 0), 0)
+      : null;
   // Bán chạy / bán chậm: xếp theo tổng nhu cầu dự báo của kỳ này.
   const sorted = [...result.ket_qua].sort(
     (a, b) => productTotal(b) - productTotal(a),
@@ -568,8 +534,8 @@ function ForecastResults({
               </small>
             </span>
             <Change
-              current={productTotal(product)}
-              previous={product.tong_ky_truoc ?? null}
+              current={product.ket_qua[product.ket_qua.length - 1]?.so_luong_du_bao ?? 0}
+              previous={product.ket_qua[0]?.ky_truoc ?? null}
             />
           </button>
         ))
@@ -610,11 +576,11 @@ function ForecastResults({
           <span>sản phẩm</span>
         </div>
         <div className="db-summary-comparison">
+          {/* <span>Thay đổi từ tuần thực tế gần nhất đến tuần dự báo cuối:</span> */}
           <Change current={total} previous={previousTotal} />
-          <span>
-            Tổng kỳ trước: {fmt(previousTotal)}
-            {previousRange}
-          </span>
+          {/* <span>
+            Tổng các giá trị kỳ trước trong bảng: {fmt(previousTotal)}
+          </span> */}
         </div>
       </div>
       <div className="db-overview-title db-section-heading">
@@ -712,7 +678,7 @@ function ForecastResults({
             <h3>Chi tiết dự báo</h3>
             <p>
               Nhấn vào một tuần để xem các sản phẩm, rồi nhấn vào sản
-              phẩm để xem so với kỳ trước, chênh lệch và nguyên nhân.
+              phẩm để xem số lượng dự báo và chênh lệch so với kỳ trước.
             </p>
           </div>
           <button
@@ -732,8 +698,9 @@ function ForecastResults({
           <div className="db-week-header">
             <span>Tuần</span>
             <span>Dịp lễ</span>
-            <span>Tổng nhu cầu</span>
-            <span>So với tuần kỳ trước</span>
+            <span>Tổng dự báo</span>
+            <span>Tổng kỳ trước</span>
+            <span>Chênh lệch so với kỳ trước</span>
             <span />
           </div>
           {weeks.map(week => {
@@ -759,6 +726,9 @@ function ForecastResults({
                   </span>
                   <strong className="db-blue-value">
                     {fmt(week.total)}
+                  </strong>
+                  <strong className="db-week-previous-value">
+                    {week.previous === null ? "—" : fmt(week.previous)}
                   </strong>
                   <Change
                     current={week.total}

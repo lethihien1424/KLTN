@@ -57,6 +57,7 @@
 //   ],
 // };
 
+//D:\KLTN_511\KLTN\frontend\src\pages\dashboard\chartSetup.ts
 import {
   Chart as ChartJS,
   CategoryScale,
