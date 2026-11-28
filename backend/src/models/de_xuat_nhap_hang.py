@@ -18,3 +18,5 @@ class DeXuatNhapHang(Base):
     nguoi_duyet = Column(String(20), ForeignKey("users.ma_nguoi_dung"), nullable=True)
     thoi_gian_duyet = Column(DateTime(timezone=True), nullable=True)
     ly_do_tu_choi = Column(Text, nullable=True)
+    ly_do_tu_choi_id = Column(String(40), ForeignKey("ly_do.id", ondelete="SET NULL"), nullable=True)
+    ghi_chu_tu_choi = Column(Text, nullable=True)

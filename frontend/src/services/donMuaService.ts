@@ -1,4 +1,4 @@
-import { api, jsonBody } from "./apiClient";
+import { api, jsonBody, queryString } from "./apiClient";
 import type { Order } from "./purchaseTypes";
 export type OrderInput = {
   ma_ncc: string;
@@ -20,7 +20,7 @@ export type ReceiptInput = {
     so_luong_khong_dat?: string;
   }[];
 };
-export const listOrders = () => api<Order[]>("/don-mua-nguyen-lieu");
+export const listOrders = (filters?: { ma_ncc?: string }) => api<Order[]>("/don-mua-nguyen-lieu" + queryString(filters ?? {}));
 export const getOrder = (id: string) =>
   api<Order>(`/don-mua-nguyen-lieu/${encodeURIComponent(id)}`);
 export const saveOrder = (data: OrderInput, id?: string) =>

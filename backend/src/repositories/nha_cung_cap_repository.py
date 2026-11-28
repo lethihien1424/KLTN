@@ -16,6 +16,8 @@ class NhaCungCapRepository:
             query = query.where(or_(
                 NhaCungCap.ma_ncc.ilike(f"%{term}%", escape="/"),
                 NhaCungCap.ten_ncc.ilike(f"%{term}%", escape="/"),
+                NhaCungCap.ma_so_thue.ilike(f"%{term.replace('-', '')}%", escape="/"),
+                NhaCungCap.so_dien_thoai.ilike(f"%{term}%", escape="/"),
             ))
         if trang_thai is not None:
             query = query.where(NhaCungCap.trang_thai == trang_thai)

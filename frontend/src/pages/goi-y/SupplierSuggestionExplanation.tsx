@@ -93,7 +93,6 @@ export default function SupplierSuggestionExplanationDialog({ mappingId, materia
         <p className="score-muted">Thời gian giao dự kiến: {detail.thoi_gian_giao.lead_time_ngay} ngày, lấy từ mapping {detail.thoi_gian_giao.ma_nguyen_lieu_ncc}. {detail.thoi_gian_giao.ghi_chu}</p>
         <div className="score-source-actions">
           {can("NHA_CUNG_CAP_SCORE") && <button className="pm-btn" onClick={() => setScoreOpen(true)}>Mở Tính lại điểm NCC</button>}
-          {can("NGUYEN_LIEU_NCC_VIEW") && <a className="pm-link" target="_blank" rel="noreferrer" href={`#/nha-cung-cap/cung-ung?ncc=${encodeURIComponent(row.ma_ncc)}`}>Cấu hình giá và thời gian giao ↗</a>}
           {can("DON_MUA_VIEW") && <a className="pm-link" target="_blank" rel="noreferrer" href={`#/lich-su-nhap-nguyen-lieu?ma_ncc=${encodeURIComponent(row.ma_ncc)}`}>Lịch sử nhập / giá mua thực tế ↗</a>}
         </div>
         <p className="score-muted">Tính lúc {time(resource.data?.tinh_luc)}. Xem giải thích không lưu điểm, xác nhận hoặc đề xuất.</p>

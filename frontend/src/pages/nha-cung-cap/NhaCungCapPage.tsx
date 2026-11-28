@@ -1,288 +1,147 @@
-import ActionIconButton from "../../components/common/ActionIconButton";
-//D:\KLTN\KLTN\frontend\src\pages\nha-cung-cap\NhaCungCapPage.tsx
-import ReasonConfirmDialog from "../../components/common/ReasonConfirmDialog";
-import SupplierScorePreviewDialog from "./SupplierScorePreviewDialog";
-import { useMemo, useState } from "react";
-import { useAuth } from "../../auth/AuthContext";
-import DataTable from "../../components/common/DataTable";
-import { navigate } from "../../routes/navigation";
-import {
-  PageHeader,
-  SummaryCard,
-  StatusBadge,
-  SearchInput,
-  FilterSelect,
-  FormDrawer,
-  Field,
-  ConfirmDialog,
-  LoadingState,
-  ErrorState,
-  Feedback,
-  useResource,
-  useMutation,
-  formatNumber,
-} from "../../components/common/PurchaseUI";
-import {
-  listSuppliers,
-  saveSupplier,
-  changeSupplierStatus,
-} from "../../services/nhaCungCapService";
-import type { Supplier } from "../../services/purchaseTypes";
+import { useMemo, useRef, useState } from 'react';
+import { useAuth } from '../../auth/AuthContext';
+import ActionIconButton from '../../components/common/ActionIconButton';
+import DataTable from '../../components/common/DataTable';
+import ReasonConfirmDialog from '../../components/common/ReasonConfirmDialog';
+import { PageHeader, SummaryCard, StatusBadge, SearchInput, FilterSelect, FormDrawer, Field, ConfirmDialog,
+  LoadingState, ErrorState, Feedback, useResource, useMutation } from '../../components/common/PurchaseUI';
+import { navigate } from '../../routes/navigation';
+import { listSuppliers, saveSupplier, changeSupplierStatus, type SupplierInput } from '../../services/nhaCungCapService';
+import type { Supplier } from '../../services/purchaseTypes';
+import './suppliers.css';
+import { downloadSupplierTemplate, exportSuppliers, readSupplierExcel, type SupplierExcelRow } from '../../services/supplierExcel';
+
+const blank = (): SupplierInput => ({ ten_ncc: '', ma_so_thue: '', nguoi_lien_he: '', so_dien_thoai: '', email: '', dia_chi: '', ghi_chu: '' });
 export default function NhaCungCapPage() {
   const { can } = useAuth();
   const resource = useResource(listSuppliers);
   const mutation = useMutation();
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
-  const [name, setName] = useState("");
-  const [confirm, setConfirm] = useState<{
-    row?: Supplier;
-    action: "status" | "score";
-  } | null>(null);
-  const rows = useMemo(
-    () =>
-      (resource.data ?? []).filter(
-        (r) =>
-          (!status || r.trang_thai === status) &&
-          `${r.ma_ncc} ${r.ten_ncc}`
-            .toLowerCase()
-            .includes(search.toLowerCase()),
-      ),
-    [resource.data, search, status],
-  );
+  const [form, setForm] = useState<SupplierInput>(blank);
+  const [confirm, setConfirm] = useState<Supplier | null>(null);
+  const excelInput = useRef<HTMLInputElement>(null);
+  const rows = useMemo(() => (resource.data ?? []).filter(r => (!status || r.trang_thai === status) &&
+    ([r.ma_ncc, r.ten_ncc, r.so_dien_thoai].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())) ||
+      Boolean(r.ma_so_thue?.includes(search.trim().replace(/-/g, ''))))), [resource.data, status, search]);
   const edit = (row?: Supplier) => {
     setEditing(row ?? null);
-    setName(row?.ten_ncc ?? "");
-    mutation.setError("");
-    setOpen(true);
+    const values = blank();
+    for (const key of Object.keys(values) as (keyof SupplierInput)[]) values[key] = row?.[key] ?? '';
+    setForm(values); mutation.setError(''); setOpen(true);
   };
-  return (
-    <>
-      <PageHeader
-        title="Nhà cung cấp"
-        description="Danh mục đối tác, điều kiện cung ứng và hiệu suất giao hàng."
-        actions={
-          <>
-            {can("NHA_CUNG_CAP_PERFORMANCE_VIEW") && (
-              <a className="pm-btn" href="#/hieu-suat">
-                Xem hiệu suất
-              </a>
-            )}
-            {can("NHA_CUNG_CAP_CREATE") && (
-              <button className="pm-btn primary" onClick={() => edit()}>
-                + Thêm nhà cung cấp
-              </button>
-            )}
-          </>
-        }
-      />
-      <div className="pm-cards">
-        <SummaryCard
-          label="Tổng nhà cung cấp"
-          value={resource.data?.length ?? "—"}
-        />
-        <SummaryCard
-          label="Đang hoạt động"
-          value={
-            resource.data?.filter((r) => r.trang_thai === "DANG_HOAT_DONG")
-              .length ?? "—"
-          }
-        />
-        <SummaryCard
-          label="Đã có điểm thương mại"
-          value={
-            resource.data?.filter((r) => r.diem_dieu_kien_thuong_mai !== null)
-              .length ?? "—"
-          }
-        />
+  const update = (key: keyof SupplierInput, value: string) => setForm(f => ({ ...f, [key]: value }));
+  const changeStatus = (reason?: { ly_do_id: string; ghi_chu: string | null }) => void mutation.run(async () => {
+    if (!confirm || !can('NHA_CUNG_CAP_CONFIRM')) throw new Error('Bạn chưa có quyền đổi trạng thái.');
+    await changeSupplierStatus(confirm.ma_ncc, confirm.trang_thai === 'DANG_HOAT_DONG' ? 'NGUNG_HOAT_DONG' : 'DANG_HOAT_DONG', reason, confirm.trang_thai);
+    setConfirm(null); resource.refetch();
+  });
+  const runExcel = (action: string, task: () => Promise<void>) => void mutation.run(async () => {
+    if (!can(action)) throw new Error('Bạn chưa được cấp quyền thao tác Excel này.');
+    await task();
+  });
+  const importExcel = (file: File) => runExcel('IMPORT_NHA_CUNG_CAP', async () => {
+    const entries = await readSupplierExcel(file);
+    const current = new Map((await listSuppliers()).map(row => [row.ma_ncc, row]));
+    const errors: string[] = [];
+    const results: string[] = [];
+    for (const entry of entries) {
+      const existing = current.get(entry.ma_ncc);
+      if (!existing) { errors.push(`Dòng ${entry.row}, cột Mã NCC: không tìm thấy ${entry.ma_ncc}; không tạo NCC mới.`); continue; }
+      const patch: Partial<SupplierExcelRow> = {};
+      for (const key of ['ten_ncc','ma_so_thue','nguoi_lien_he','so_dien_thoai','dia_chi'] as const) {
+        if (entry[key] !== '') patch[key] = entry[key];
+      }
+      if (!Object.keys(patch).length) { results.push(`${entry.ma_ncc}: không có ô nào để cập nhật.`); continue; }
+      try {
+        await saveSupplier({
+          ten_ncc: patch.ten_ncc || existing.ten_ncc,
+          ma_so_thue: patch.ma_so_thue ?? existing.ma_so_thue ?? null,
+          nguoi_lien_he: patch.nguoi_lien_he ?? existing.nguoi_lien_he ?? null,
+          so_dien_thoai: patch.so_dien_thoai ?? existing.so_dien_thoai ?? null,
+          email: existing.email ?? null,
+          dia_chi: patch.dia_chi ?? existing.dia_chi ?? null,
+          ghi_chu: existing.ghi_chu ?? null,
+        }, existing.ma_ncc);
+        results.push(`${existing.ma_ncc}: đã cập nhật ${Object.keys(patch).join(', ')}.`);
+      } catch (error) { errors.push(`Dòng ${entry.row}, cột ${error instanceof Error && error.message.includes('mã số thuế') ? 'Mã số thuế' : 'Dữ liệu'}: ${error instanceof Error ? error.message : 'Không cập nhật được.'}`); }
+    }
+    resource.refetch();
+    setExcelReport([...results, ...errors].join('\n') || 'Không có dòng dữ liệu để nhập.');
+    if (errors.length) throw new Error(`${results.length} dòng xử lý; ${errors.length} dòng lỗi. Xem kết quả chi tiết bên dưới.`);
+    mutation.setSuccess(`Đã xử lý ${results.length} dòng Excel.`);
+  });
+  const [excelReport, setExcelReport] = useState('');
+  return <>
+    <PageHeader title="Nhà cung cấp" description="Thông tin đối tác và liên hệ cung ứng."
+      actions={<>{can('IMPORT_NHA_CUNG_CAP') && <>
+        <button className="pm-btn" disabled={mutation.busy} onClick={() => runExcel('IMPORT_NHA_CUNG_CAP', downloadSupplierTemplate)}>Tải template</button>
+        <button className="pm-btn" disabled={mutation.busy || resource.loading} onClick={() => excelInput.current?.click()}>Nhập Excel</button>
+        <input ref={excelInput} type="file" accept=".xlsx" hidden onChange={event => { const file=event.target.files?.[0]; event.target.value=''; if(file) importExcel(file); }} />
+      </>}
+        {can('NHA_CUNG_CAP_EXPORT') && <button className="pm-btn" disabled={mutation.busy || resource.loading || !rows.length} onClick={() => runExcel('NHA_CUNG_CAP_EXPORT', async () => { await exportSuppliers(rows); mutation.setSuccess(`Đã xuất ${rows.length} nhà cung cấp.`); })}>Xuất Excel</button>}
+        {can('NHA_CUNG_CAP_PERFORMANCE_VIEW') && <a className="pm-btn" href="#/hieu-suat">Xem hiệu suất</a>}
+        {can('NHA_CUNG_CAP_CREATE') && <button className="pm-btn primary" onClick={() => edit()}>+ Thêm nhà cung cấp</button>}</>} />
+    <div className="pm-cards">
+      <SummaryCard label="Tổng nhà cung cấp" value={resource.data?.length ?? '—'} />
+      <SummaryCard label="Đang hoạt động" value={resource.data?.filter(r => r.trang_thai === 'DANG_HOAT_DONG').length ?? '—'} />
+      <SummaryCard label="Ngừng hoạt động" value={resource.data?.filter(r => r.trang_thai === 'NGUNG_HOAT_DONG').length ?? '—'} />
+    </div>
+    <Feedback error={open || confirm ? '' : mutation.error} success={mutation.success} />
+    {excelReport && <pre className="pm-help supplier-excel-report" role="status">{excelReport}</pre>}
+    <section className="pm-panel">
+      <div className="pm-toolbar">
+        <SearchInput value={search} onChange={setSearch} placeholder="Tìm mã, tên, mã số thuế hoặc số điện thoại" />
+        <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={[
+          { value: '', label: 'Tất cả' }, { value: 'DANG_HOAT_DONG', label: 'Đang hoạt động' }, { value: 'NGUNG_HOAT_DONG', label: 'Ngừng hoạt động' }]} />
       </div>
-      <Feedback
-        error={open || confirm ? "" : mutation.error}
-        success={mutation.success}
-      />
-      <section className="pm-panel">
-        <div className="pm-toolbar">
-          <SearchInput value={search} onChange={setSearch} />
-          <FilterSelect
-            label="Trạng thái"
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: "", label: "Tất cả" },
-              { value: "DANG_HOAT_DONG", label: "Đang hoạt động" },
-              { value: "NGUNG_HOAT_DONG", label: "Ngưng hoạt động" },
-            ]}
-          />
-          {can("NHA_CUNG_CAP_SCORE") && (
-            <button
-              className="pm-btn"
-              onClick={() => {
-                mutation.setError("");
-                setConfirm({ action: "score" });
-              }}
-            >
-              Tính điểm tất cả
-            </button>
-          )}
+      {resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={resource.error} retry={resource.refetch} /> :
+        <DataTable rows={rows} rowKey={r => r.ma_ncc} columns={[
+          { key: 'id', label: 'Mã NCC', render: r => <a className="supplier-detail-link" href={`#/nha-cung-cap/${encodeURIComponent(r.ma_ncc)}`}>{r.ma_ncc}</a> },
+          { key: 'name', label: 'Tên nhà cung cấp', render: r => <a className="supplier-detail-link" href={`#/nha-cung-cap/${encodeURIComponent(r.ma_ncc)}`}>{r.ten_ncc}</a> },
+          { key: 'tax', label: 'Mã số thuế', render: r => r.ma_so_thue || '—' },
+          { key: 'contact', label: 'Người liên hệ', render: r => r.nguoi_lien_he || '—' },
+          { key: 'phone', label: 'Số điện thoại', render: r => r.so_dien_thoai || '—' },
+          { key: 'address', label: 'Địa chỉ', render: r => <span className="supplier-address">{r.dia_chi || '—'}</span> },
+          { key: 'status', label: 'Trạng thái', render: r => <StatusBadge status={r.trang_thai} /> },
+          { key: 'actions', label: 'Thao tác', render: r => <div className="pm-actions">
+            <ActionIconButton action="view" label="Xem chi tiết" onClick={() => navigate(`/nha-cung-cap/${r.ma_ncc}`)} />
+            {can('NHA_CUNG_CAP_UPDATE') && <ActionIconButton action="edit" label="Chỉnh sửa" onClick={() => edit(r)} />}
+            {can('NHA_CUNG_CAP_CONFIRM') && <ActionIconButton action="status" label="Đổi trạng thái" onClick={() => { mutation.setError(''); setConfirm(r); }} />}
+          </div> },
+        ]} />}
+    </section>
+    <FormDrawer open={open} className="supplier-form-dialog" title={editing ? 'Chỉnh sửa nhà cung cấp' : 'Thêm nhà cung cấp'} busy={mutation.busy}
+      onClose={() => setOpen(false)} footer={<><button className="pm-btn" disabled={mutation.busy} onClick={() => setOpen(false)}>Hủy</button>
+        <button className="pm-btn primary" type="submit" form="supplier-form" disabled={mutation.busy || !can(editing ? 'NHA_CUNG_CAP_UPDATE' : 'NHA_CUNG_CAP_CREATE')}>Lưu nhà cung cấp</button></>}>
+      <form id="supplier-form" className="pm-form supplier-form" onSubmit={e => { e.preventDefault(); void mutation.run(async () => {
+        if (!can(editing ? 'NHA_CUNG_CAP_UPDATE' : 'NHA_CUNG_CAP_CREATE')) throw new Error('Bạn chưa có quyền lưu nhà cung cấp.');
+        if (!form.ten_ncc.trim()) throw new Error('Tên nhà cung cấp không được để trống.');
+        await saveSupplier({ ...form, ten_ncc: form.ten_ncc.trim() }, editing?.ma_ncc); setOpen(false); resource.refetch();
+      }); }}>
+        <div className="pm-form-grid">
+          <Field label="Mã NCC"><input readOnly value={editing?.ma_ncc ?? 'Tự động sinh khi lưu'} /></Field>
+          <Field label="Trạng thái"><input readOnly value={editing?.trang_thai === 'NGUNG_HOAT_DONG' ? 'Ngừng hoạt động' : 'Đang hoạt động'} /></Field>
+          <div className="supplier-form-wide"><Field label="Tên NCC *"><input required maxLength={150} value={form.ten_ncc} onChange={e => update('ten_ncc', e.target.value)} /></Field></div>
+          <Field label="Mã số thuế" hint="10 hoặc 13 chữ số; chấp nhận dạng 10-3."><input maxLength={14} value={form.ma_so_thue ?? ''} onChange={e => update('ma_so_thue', e.target.value)} /></Field>
+          <Field label="Người liên hệ"><input maxLength={150} value={form.nguoi_lien_he ?? ''} onChange={e => update('nguoi_lien_he', e.target.value)} /></Field>
+          <Field label="Số điện thoại"><input type="tel" maxLength={30} value={form.so_dien_thoai ?? ''} onChange={e => update('so_dien_thoai', e.target.value)} /></Field>
+          <Field label="Email"><input type="email" maxLength={254} value={form.email ?? ''} onChange={e => update('email', e.target.value)} /></Field>
+          <div className="supplier-form-wide"><Field label="Địa chỉ"><textarea rows={2} maxLength={500} value={form.dia_chi ?? ''} onChange={e => update('dia_chi', e.target.value)} /></Field></div>
+          <div className="supplier-form-wide"><Field label="Ghi chú"><textarea rows={3} maxLength={2000} value={form.ghi_chu ?? ''} onChange={e => update('ghi_chu', e.target.value)} /></Field></div>
         </div>
-        {resource.loading ? (
-          <LoadingState />
-        ) : resource.error ? (
-          <ErrorState message={resource.error} retry={resource.refetch} />
-        ) : (
-          <DataTable
-            rows={rows}
-            rowKey={(r) => r.ma_ncc}
-            onRowClick={(r) => navigate(`/nha-cung-cap/${r.ma_ncc}`)}
-            columns={[
-              { key: "id", label: "Mã NCC", render: (r) => r.ma_ncc },
-              {
-                key: "name",
-                label: "Tên nhà cung cấp",
-                render: (r) => <strong>{r.ten_ncc}</strong>,
-              },
-              {
-                key: "status",
-                label: "Trạng thái",
-                render: (r) => <StatusBadge status={r.trang_thai} />,
-              },
-              {
-                key: "score",
-                label: "Điểm thương mại",
-                numeric: true,
-                render: (r) => formatNumber(r.diem_dieu_kien_thuong_mai),
-              },
-              {
-                key: "ontime",
-                label: "Đúng hạn thực tế",
-                numeric: true,
-                render: (r) =>
-                  r.ty_le_giao_dung_han_thuc_te === null
-                    ? "Chưa có dữ liệu"
-                    : `${formatNumber(r.ty_le_giao_dung_han_thuc_te)}%`,
-              },
-              {
-                key: "full",
-                label: "Giao đủ thực tế",
-                numeric: true,
-                render: (r) =>
-                  r.ty_le_giao_du_thuc_te === null
-                    ? "Chưa có dữ liệu"
-                    : `${formatNumber(r.ty_le_giao_du_thuc_te)}%`,
-              },
-              {
-                key: "actions",
-                label: "Thao tác",
-                render: (r) => (
-                  <div className="pm-actions">
-                    {can("don_mua_nguyen_lieu:XEM") && (
-                      <ActionIconButton action="history" label="Xem lịch sử nhập hàng" onClick={() =>
-                          navigate("/lich-su-nhap-nguyen-lieu", { ma_ncc: r.ma_ncc })
-                        } />
-                    )}
-                    {can("NHA_CUNG_CAP_UPDATE") && (
-                      <ActionIconButton action="edit" label="Chỉnh sửa" onClick={() => edit(r)} />
-                    )}
-                    {can("NHA_CUNG_CAP_CHANGE_STATUS") && (
-                      <ActionIconButton action="status" label="Đổi trạng thái" onClick={() => {
-                          mutation.setError("");
-                          setConfirm({ row: r, action: "status" });
-                        }} />
-                    )}
-                    {can("NHA_CUNG_CAP_SCORE") && (
-                      <ActionIconButton action="score" label="Tính lại điểm" onClick={() => {
-                          mutation.setError("");
-                          setConfirm({ row: r, action: "score" });
-                        }} />
-                    )}
-                  </div>
-                ),
-              },
-            ]}
-          />
-        )}
-      </section>
-      <FormDrawer
-        open={open}
-        title={editing ? "Cập nhật nhà cung cấp" : "Thêm nhà cung cấp"}
-        onClose={() => setOpen(false)}
-        busy={mutation.busy}
-        footer={
-          <button
-            className="pm-btn primary"
-            type="submit"
-            form="supplier-form"
-            disabled={
-              mutation.busy ||
-              !can(editing ? "NHA_CUNG_CAP_UPDATE" : "NHA_CUNG_CAP_CREATE")
-            }
-          >
-            Lưu nhà cung cấp
-          </button>
-        }
-      >
-        <form
-          id="supplier-form"
-          className="pm-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void mutation.run(async () => {
-              if (!can(editing ? "NHA_CUNG_CAP_UPDATE" : "NHA_CUNG_CAP_CREATE"))
-                throw new Error("Bạn chưa có quyền lưu nhà cung cấp.");
-              if (!name.trim())
-                throw new Error("Tên nhà cung cấp không được để trống.");
-              await saveSupplier(name.trim(), editing?.ma_ncc);
-              setOpen(false);
-              resource.refetch();
-            });
-          }}
-        >
-          <Field label="Tên nhà cung cấp">
-            <input
-              required
-              maxLength={150}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          <Feedback error={mutation.error} success="" />
-        </form>
-      </FormDrawer>
-      <ReasonConfirmDialog
-        open={confirm?.action === "status"}
-        functionCode="DOI_TRANG_THAI_NHA_CUNG_CAP"
-        title="Đổi trạng thái nhà cung cấp"
-        onClose={() => setConfirm(null)}
-        busy={mutation.busy}
-        onConfirm={(reason) =>
-          void mutation.run(async () => {
-            if (!confirm) return;
-            if (confirm.action === "status") {
-              if (!can("NHA_CUNG_CAP_CHANGE_STATUS") || !confirm.row)
-                throw new Error("Bạn chưa có quyền đổi trạng thái.");
-              await changeSupplierStatus(
-                confirm.row.ma_ncc,
-                confirm.row.trang_thai === "DANG_HOAT_DONG"
-                  ? "NGUNG_HOAT_DONG"
-                  : "DANG_HOAT_DONG",
-              reason,
-              );
-            }
-            setConfirm(null);
-            resource.refetch();
-          })
-        }
-      >
-        <p>
-          Đổi trạng thái hoạt động của {confirm?.row?.ten_ncc}?
-        </p>
-        <Feedback error={mutation.error} success="" />
-      </ReasonConfirmDialog>
-      {confirm?.action === "score" && can("NHA_CUNG_CAP_SCORE") && <SupplierScorePreviewDialog
-        code={confirm.row?.ma_ncc} onClose={() => setConfirm(null)}
-        onSaved={() => { setConfirm(null); resource.refetch(); }} />}
-    </>
-  );
+        <p className="pm-help">Thay đổi trạng thái bằng thao tác riêng trong danh sách.</p><Feedback error={mutation.error} success="" />
+      </form>
+    </FormDrawer>
+    <ReasonConfirmDialog open={confirm?.trang_thai === 'DANG_HOAT_DONG'} title="Ngừng hoạt động nhà cung cấp"
+      functionCode="DOI_TRANG_THAI_NHA_CUNG_CAP" reasonLabel="Lý do ngừng hoạt động *" busy={mutation.busy} onClose={() => setConfirm(null)} onConfirm={changeStatus}>
+      <p>Ngừng hoạt động {confirm?.ten_ncc}?</p><p className="pm-help">Không thể tạo hoặc sửa đơn mua cho NCC này. Đơn đã có vẫn có thể duyệt và nhận tiếp; lịch sử được giữ nguyên.</p>
+      <Feedback error={mutation.error} success="" />
+    </ReasonConfirmDialog>
+    <ConfirmDialog open={confirm?.trang_thai === 'NGUNG_HOAT_DONG'} title="Kích hoạt lại nhà cung cấp" busy={mutation.busy} onClose={() => setConfirm(null)} onConfirm={() => changeStatus()}>
+      <p>Kích hoạt lại {confirm?.ten_ncc}? Lịch sử ngừng hoạt động trước đó vẫn được giữ.</p><Feedback error={mutation.error} success="" />
+    </ConfirmDialog>
+  </>;
 }

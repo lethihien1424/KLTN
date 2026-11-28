@@ -1,16 +1,15 @@
-from decimal import Decimal, ROUND_UP
+from decimal import Decimal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 
 from src.models.ke_hoach_san_xuat_model import KeHoachSanXuat
-from src.models.san_pham_model import SanPham
 from src.models.stock_movement_model import StockReservation, StockOperation
 from src.repositories.nhu_cau_nguyen_lieu_repository import NhuCauNguyenLieuRepository
 from src.schemas.ton_kho_schema import Quantity
-from src.services.quy_doi_bom_service import QuyDoiBomService
 from src.services.stock_accounting_service import StockAccountingService
 from src.services.ton_kho_service import TonKhoService
+from src.services.production_plan_service import ProductionPlanService
 
 
 class IssueLine(BaseModel):
@@ -34,6 +33,17 @@ class IssueRequest(BaseModel):
         return self
 
 
+class ReserveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    chi_tiet: list[IssueLine] = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def unique_materials(self):
+        if len({line.ma_nguyen_lieu for line in self.chi_tiet}) != len(self.chi_tiet):
+            raise ValueError("Trùng nguyên liệu giữ cho kế hoạch.")
+        return self
+
+
 class StockProductionService:
     accounting = StockAccountingService()
     demand = NhuCauNguyenLieuRepository()
@@ -52,35 +62,56 @@ class StockProductionService:
                               .order_by(StockReservation.ma_nguyen_lieu).with_for_update()
                               .execution_options(populate_existing=True)))
 
-    def reserve(self, db, code):
+    def reserve(self, db, code, payload=None):
         with TonKhoService._write(db):
             plan = self.plan(db, code)
             if plan.trang_thai_san_xuat != "CHO_SAN_XUAT" or plan.so_luong <= 0:
                 raise HTTPException(409, "Chỉ giữ nguyên liệu cho kế hoạch đang chờ sản xuất có số lượng hợp lệ.")
-            if self.reservations(db, code):
-                raise HTTPException(409, "Kế hoạch đã được xác nhận giữ nguyên liệu; không giữ lần hai.")
-            db.scalar(select(SanPham).where(SanPham.ma_san_pham == plan.ma_san_pham).with_for_update(read=True))
-            boms = self.demand.active_boms(db, [plan.ma_san_pham])
-            quantities = QuyDoiBomService.calculate(
-                {plan.ma_san_pham: Decimal(plan.so_luong)}, boms,
-                self.demand.bom_details(db, [bom.ma_cong_thuc for bom in boms]),
-                self.demand.products(db, [plan.ma_san_pham]),
-            )
-            for material, kg in sorted(quantities.items()):
-                stock, master = self.accounting.lock(db, material)
+            reservations = self.reservations(db, code)
+            if any(row.da_huy == "Y" for row in reservations):
+                raise HTTPException(409, "Kế hoạch đã hủy giữ. Không khôi phục các giao dịch giữ/xuất cũ.")
+            if any(row.so_luong_ke_hoach != plan.so_luong for row in reservations):
+                raise HTTPException(409, "Số lượng kế hoạch khác với bản đã giữ. Cần đối soát trước khi giữ thêm.")
+            planning = ProductionPlanService()
+            requirements = planning.requirements(db, plan, reservations, lock=True)
+            rows = {row.ma_nguyen_lieu: row for row in reservations}
+            created_rows = []
+            reserved_any = False
+            requested = {line.ma_nguyen_lieu: line.so_luong for line in payload.chi_tiet} if payload else None
+            if requested is not None and not set(requested).issubset({row["ma_nguyen_lieu"] for row in requirements}):
+                raise HTTPException(422, "Chỉ giữ nguyên liệu thuộc BOM đã chốt của kế hoạch.")
+            for requirement in sorted(requirements, key=lambda row: row["ma_nguyen_lieu"]):
+                material = requirement["ma_nguyen_lieu"]
+                stock, master = self.accounting.lock(db, material, required=False)
                 unit = master.don_vi_do_luong.strip().lower()
                 if unit not in ("kg", "g") or master.trang_thai != "DANG_SU_DUNG":
-                    raise HTTPException(422, f"Nguyên liệu {material} cần đang sử dụng và đơn vị kg/g để quy đổi BOM.")
-                quantity = (kg * (1000 if unit == "g" else 1)).quantize(Decimal("0.01"), rounding=ROUND_UP)
-                if quantity > stock.ton_kho_thuc_te - stock.so_luong_book:
-                    raise HTTPException(409, f"Nguyên liệu {material} không đủ tồn khả dụng để giữ.")
-                held = stock.so_luong_book
-                stock.so_luong_book += quantity
-                db.add(StockReservation(ma_ke_hoach=code, ma_nguyen_lieu=material,
-                                       ma_cong_thuc=boms[0].ma_cong_thuc, so_luong_ke_hoach=plan.so_luong,
-                                       so_luong_giu=quantity, so_luong_xuat=0, da_huy="N"))
-                self.accounting.record(db, stock, stock.ton_kho_thuc_te, held, "GIU", code, "Xác nhận giữ theo BOM")
-        return {"message": "Đã giữ đủ nguyên liệu theo BOM cho kế hoạch."}
+                    raise HTTPException(422, f"{master.ten_nguyen_lieu}: nguyên liệu cần đang sử dụng và có đơn vị kg/g.")
+                row = rows.get(material)
+                if row is None:
+                    row = StockReservation(ma_ke_hoach=code, so_luong_ke_hoach=plan.so_luong, **requirement)
+                    created_rows.append(row)
+                shortage = max(Decimal("0"), requirement["so_luong_can"] - row.so_luong_giu)
+                available = max(Decimal("0"), stock.ton_kho_thuc_te - stock.so_luong_book) if stock else Decimal("0")
+                quantity = requested.get(material, Decimal("0")) if requested is not None else min(shortage, available)
+                if quantity > shortage or quantity > available:
+                    raise HTTPException(409, f"{master.ten_nguyen_lieu}: lượng giữ thêm vượt phần kế hoạch còn thiếu hoặc tồn khả dụng. Vui lòng tải lại.")
+                if quantity:
+                    reserved_any = True
+                    held = stock.so_luong_book
+                    stock.so_luong_book += quantity
+                    row.so_luong_giu += quantity
+                    self.accounting.record(db, stock, stock.ton_kho_thuc_te, held, "GIU", code, "Giữ thêm phần kế hoạch còn thiếu theo BOM đã chốt")
+            # An unsuccessful first hold must not freeze an editable sales-order plan.
+            if reserved_any:
+                db.add_all(created_rows)
+            db.flush()
+            result = planning.describe(db, plan)
+        missing = [f'{row["ten_nguyen_lieu"]}: {row["so_luong_thieu_thuc_te"]} {row["don_vi_do_luong"]}'
+                   for row in result["chi_tiet"] if row["so_luong_thieu_thuc_te"] > 0]
+        result["message"] = ("Đã ghi nhận giữ nguyên liệu. Thiếu thực tế: " + "; ".join(missing) if missing else
+            "Đã ghi nhận giữ nguyên liệu. Kho đủ cho phần chưa giữ." if any(row["so_luong_chua_giu"] > 0 for row in result["chi_tiet"]) else
+            "Đã giữ đủ nguyên liệu cho kế hoạch.")
+        return result
 
     def issue(self, db, code, payload):
         with TonKhoService._write(db):

@@ -19,6 +19,11 @@ class GoiYNhaCungCapItemResponse(BaseModel):
     ty_le_giao_dung_han_thuc_te: Decimal | None
     ty_le_giao_du_thuc_te: Decimal | None
     du_kha_nang_cung_cap: bool
+    so_luong_cung_ung_con_lai: Decimal | None = None
+
+    @field_serializer("so_luong_cung_ung_con_lai")
+    def serialize_capacity(self, value: Decimal | None):
+        return None if value is None else format(value, ".2f")
 
     @field_serializer("don_gia")
     def serialize_amount(self, value: Decimal):

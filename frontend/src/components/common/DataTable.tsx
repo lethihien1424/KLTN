@@ -6,7 +6,7 @@ import { EmptyState } from "./PurchaseUI";
 
 export type Column<T> = {
   key: string;
-  label: string;
+  label: ReactNode;
   render: (row: T) => ReactNode;
   numeric?: boolean;
 };
@@ -16,12 +16,14 @@ export default function DataTable<T>({
   rowKey,
   onRowClick,
   pageSize = 10,
+  renderExpanded,
 }: {
   rows: T[];
   columns: Column<T>[];
   rowKey: (row: T) => string;
   onRowClick?: (row: T) => void;
   pageSize?: number;
+  renderExpanded?: (row: T) => ReactNode;
 }) {
   const [page, setPage] = useState(1);
   const [selectedPageSize, setSelectedPageSize] = useState(pageSize);
@@ -51,6 +53,7 @@ export default function DataTable<T>({
   return (
     <SharedDataTable
       legacy
+      renderExpanded={renderExpanded}
       emptyMessage={<EmptyState />}
       rows={rows}
       columns={columnsWithActions}

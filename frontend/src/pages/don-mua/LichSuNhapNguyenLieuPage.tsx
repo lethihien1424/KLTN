@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
+import DataOrigin from "../../components/common/DataOrigin";
 import ActionIconButton from "../../components/common/ActionIconButton";
 import DataTable from "../../components/common/DataTable";
 import { PageHeader, SearchInput, FilterSelect, Field, FormDrawer, LoadingState, ErrorState, EmptyState,
@@ -11,7 +12,7 @@ import { useReceiptPriceExcel } from './useReceiptPriceExcel';
 import { navigate, useLocation } from "../../routes/navigation";
 import { listSuppliers } from "../../services/nhaCungCapService";
 
-const sourceLabel = (r: DeliveryReceipt) => r.nguon === "LICH_SU" ? "Quá khứ · không cộng kho" : "Nhận kho thực tế";
+const sourceLabel = (r: DeliveryReceipt) => r.nguon === "LICH_SU" ? "Quá khứ · không cộng kho" : "Nhập kho";
 const timingLabel = (r: DeliveryReceipt) => r.dung_han === null ? "Chưa có hàng giao" : r.dung_han ? "Đúng hạn" : "Trễ hạn";
 
 export function ReceiptDetail({ code, onClose }: { code: string; onClose: () => void }) {
@@ -29,6 +30,7 @@ export function ReceiptDetail({ code, onClose }: { code: string; onClose: () => 
         <p>{row.hoan_tat ? "Đã chốt đơn" : "Còn giao tiếp"} · {timingLabel(row)} của đợt này.</p>
         <p><strong>Người xác nhận:</strong> {row.ten_nguoi_xac_nhan} ({row.nguoi_xac_nhan})</p>
         <p><strong>Ghi chú:</strong> {row.ghi_chu || "—"}</p>
+        <DataOrigin value={row} />
         {row.nguon === "LICH_SU" && <p className="pm-help">Dữ liệu quá khứ dùng để đánh giá NCC; không cộng tồn hiện tại và không có giao dịch tồn kho.</p>}
         {row.chi_tiet.some((line) => line.so_luong_dat_chat_luong === null) && <p className="pm-help">Có nguyên liệu chưa có kết quả kiểm định chất lượng. Số chấp nhận nhập kho không được coi là số đạt chất lượng.</p>}
         <p className="pm-help">Số đặt là số của đơn; số giao và số chấp nhận là của riêng đợt này. Tồn trước/sau lấy từ giao dịch kho liên kết và hiển thị theo đơn vị tồn kho.</p>
@@ -118,7 +120,7 @@ export default function LichSuNhapNguyenLieuPage() {
       </div>
       <p className="pm-help">Mỗi dòng là một phiếu nhận. Tổng thực nhận cộng riêng từng đơn vị và gồm toàn bộ nguyên liệu của phiếu. Dữ liệu quá khứ được đánh dấu và không cộng vào tồn kho hiện tại.</p>
       {invalidDates ? <p role="alert">Ngày nhận từ không được sau ngày nhận đến.</p> : resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={resource.error} retry={resource.refetch} /> : ma_ncc && resource.data?.length === 0 ? <EmptyState title="Nhà cung cấp này chưa có lịch sử nhập hàng" /> : <DataTable key={ma_ncc} rows={rows} rowKey={(r) => r.ma_phieu_nhan} columns={[
-        { key: "code", label: "Mã phiếu nhận", render: (r) => <>{receiptNumber(r)}<div className="pm-small">{sourceLabel(r)}</div></> },
+          { key: "code", label: "Mã phiếu nhận", render: (r) => <>{receiptNumber(r)}<div className="pm-small">{sourceLabel(r)}</div><DataOrigin value={r} /></> },
         { key: "date", label: "Ngày nhận", render: (r) => formatDate(r.ngay_giao_thuc_te) },
         { key: "supplier", label: "Nhà cung cấp", render: (r) => <>{r.ten_ncc}<div className="pm-small">{r.ma_ncc}</div></> },
         { key: "order", label: "Mã đơn mua", render: (r) => r.ma_don_mua || r.ma_don_cu },

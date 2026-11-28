@@ -57,6 +57,10 @@ class GoiYNhaCungCapService:
                 "trang_thai_cung_ung": status,
                 "xac_nhan": confirmation_service.response(confirmation) if confirmation else None,
                 "du_kha_nang_cung_cap": status == ENOUGH,
+                "so_luong_cung_ung_con_lai": (
+                    max(Decimal("0"), confirmation.so_luong_xac_nhan - allocated)
+                    if status != UNKNOWN and confirmation is not None else None
+                ),
                 "giai_thich_xep_hang": serial(explain_ranking(mapping, material, purchase_quantity, forecast,
                     status, confirmation, allocated, now, min_price, score, coverage, price_score, price_part, performance_part, rank_score)),
                 **({"chi_tiet_diem_ncc": SupplierScorePreviewService().item(db, supplier, evaluated=evaluations[supplier.ma_ncc])}

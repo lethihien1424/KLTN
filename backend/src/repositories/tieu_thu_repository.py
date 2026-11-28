@@ -88,6 +88,7 @@ class TieuThuRepository:
             select(KeHoachSanXuat)
             .where(
                 KeHoachSanXuat.ma_san_pham == ma_san_pham,
+                KeHoachSanXuat.ma_lich_su_du_bao.is_(None),
                 KeHoachSanXuat.ngay_ban < ngay_chay,
                 KeHoachSanXuat.trang_thai_san_xuat
                 == "CHO_SAN_XUAT",

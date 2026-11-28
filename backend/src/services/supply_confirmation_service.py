@@ -49,6 +49,11 @@ class SupplyConfirmationService:
                 SupplyConfirmation.ma_nguyen_lieu_ncc == mapping.ma_nguyen_lieu_ncc,
                 SupplyConfirmation.ma_lich_su_du_bao == forecast,
                 DeXuatNhapHang.trang_thai.in_(("CHO_DUYET", "DA_DUYET")),
+                ~select(DonMuaNguyenLieu.ma_don_mua).where(
+                    DonMuaNguyenLieu.ma_de_xuat == DeXuatNhapHang.ma_de_xuat,
+                    DonMuaNguyenLieu.ma_ncc == mapping.ma_ncc,
+                    DonMuaNguyenLieu.trang_thai == "TU_CHOI",
+                ).correlate(DeXuatNhapHang).exists(),
                 or_(ChiTietDeXuatNhapHang.ma_xac_nhan == confirmation.id,
                     ~select(DonMuaNguyenLieu.ma_don_mua).where(
                     DonMuaNguyenLieu.ma_de_xuat == DeXuatNhapHang.ma_de_xuat,
@@ -63,13 +68,20 @@ class SupplyConfirmationService:
 
     @staticmethod
     def validate_forecast(db, forecast, material):
-        if forecast and not db.scalar(select(ChiTietLichSuDuBao.ma_chi_tiet).where(
-            ChiTietLichSuDuBao.ma_lich_su_du_bao == forecast,
-            ChiTietLichSuDuBao.ma_nguyen_lieu.is_(None),
-        ).join(CongThuc, CongThuc.ma_san_pham == ChiTietLichSuDuBao.ma_san_pham).join(
-            ChiTietCongThuc, ChiTietCongThuc.ma_cong_thuc == CongThuc.ma_cong_thuc,
-        ).where(ChiTietCongThuc.ma_nguyen_lieu == material, CongThuc.trang_thai == "DANG_SU_DUNG").limit(1)):
-            raise HTTPException(422, "Nguyên liệu không thuộc kết quả/BOM của lần dự báo đã chọn.")
+        if not forecast:
+            return
+        from src.repositories.nhu_cau_nguyen_lieu_repository import NhuCauNguyenLieuRepository
+        repository = NhuCauNguyenLieuRepository()
+        rows = repository.forecast_details(db, forecast)
+        products = {row.ma_san_pham for row in rows}
+        if rows:
+            products.update(plan.ma_san_pham for plan in repository.production_plans(
+                db, max(row.den_ngay for row in rows)) if plan.ma_lich_su_du_bao == forecast)
+        if not db.scalar(select(ChiTietCongThuc.ma_chi_tiet_cong_thuc).join(CongThuc).where(
+            CongThuc.ma_san_pham.in_(products), CongThuc.trang_thai == "DANG_SU_DUNG",
+            ChiTietCongThuc.ma_nguyen_lieu == material,
+        ).limit(1)):
+            raise HTTPException(422, "Nguyên liệu không thuộc BOM dự báo hoặc kế hoạch chờ sản xuất trong kỳ.")
 
     def create(self, db, payload, actor):
         try:

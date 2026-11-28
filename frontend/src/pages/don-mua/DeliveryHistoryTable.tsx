@@ -1,11 +1,12 @@
 import DataTable from "../../components/common/DataTable";
+import DataOrigin from "../../components/common/DataOrigin";
 import { formatNumber, formatDate, useResource, LoadingState, ErrorState } from "../../components/common/PurchaseUI";
 import { orderDeliveryHistory, formatDeliveryMoney, receiptNumber, type DeliveryRow } from "../../services/deliveryService";
 
 export function DeliveryHistoryTable({ rows }: { rows: DeliveryRow[] }) {
   return <DataTable rows={rows} rowKey={(row) => row.chi_tiet_id} columns={[
     { key: "date", label: "Ngày nhận / dự kiến", render: (r) => <>{formatDate(r.ngay_giao_thuc_te)}<div className="pm-small">{formatDate(r.ngay_du_kien_giao)}</div></> },
-    { key: "receipt", label: "Phiếu / nguồn", render: (r) => <>{receiptNumber(r)}<div className="pm-small">{r.ma_don_mua ?? r.ma_don_cu} · {r.nguon === "LICH_SU" ? "Lịch sử, không cộng kho" : "Nhận kho thực tế"}</div></> },
+    { key: "receipt", label: "Phiếu / nguồn", render: (r) => <>{receiptNumber(r)}<div className="pm-small">{r.ma_don_mua ?? r.ma_don_cu} · {r.nguon === "LICH_SU" ? "Lịch sử, không cộng kho" : "Nhập kho"}</div><DataOrigin value={r} /></> },
     { key: "material", label: "Nguyên liệu", render: (r) => `${r.ten_nguyen_lieu} (${r.don_vi})` },
     { key: "ordered", label: "Đặt", render: (r) => formatNumber(r.so_luong_dat) },
     { key: "delivered", label: "Giao", render: (r) => formatNumber(r.so_luong_giao) },
@@ -15,7 +16,7 @@ export function DeliveryHistoryTable({ rows }: { rows: DeliveryRow[] }) {
     { key: "amount", label: "Thành tiền", render: (r) => formatDeliveryMoney(r.thanh_tien) },
     { key: "state", label: "Hạn / chốt", render: (r) => <>{r.dung_han ? "Trong hạn" : "Trễ"}<div className="pm-small">{r.hoan_tat ? "Chốt đơn" : "Còn giao tiếp"}</div></> },
     { key: "actor", label: "Người xác nhận", render: (r) => `${r.ten_nguoi_xac_nhan} (${r.nguoi_xac_nhan})` },
-    { key: "reason", label: "Lý do / Ghi chú", render: (r) => <>{r.ly_do || "—"}<div className="pm-small">{r.ghi_chu}</div></> },
+    { key: "reason", label: "Lý do / Ghi chú", render: (r) => <>{r.ly_do || "—"}<div className="pm-small">{r.ghi_chu || "—"}</div></> },
   ]} />;
 }
 

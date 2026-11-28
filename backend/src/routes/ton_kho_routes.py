@@ -14,7 +14,8 @@ from src.models.user_model import User
 from src.schemas.ton_kho_schema import TonKhoCreate, TonKhoResponse, TonKhoUpdate
 from src.services.stock_excel_service import StockExcelService, MAX_BYTES
 from src.services.stock_detail_service import stock_detail, production_plans
-from src.services.stock_production_service import StockProductionService, IssueRequest
+from src.services.stock_production_service import StockProductionService, IssueRequest, ReserveRequest
+from src.services.production_plan_service import ProductionPlanService, ForecastPlanInput
 
 
 router = APIRouter(prefix='/ton-kho-nguyen-lieu', tags=['Tồn kho nguyên liệu'])
@@ -56,9 +57,26 @@ def plans(db: Session = Depends(get_db)):
     return jsonable_encoder(production_plans(db), custom_encoder={Decimal: str})
 
 
+@router.get('/san-xuat/du-bao', dependencies=[Depends(require_permission('ton_kho_nguyen_lieu', 'XEM'))])
+def production_forecasts(db: Session = Depends(get_db)):
+    return jsonable_encoder(ProductionPlanService().forecasts(db), custom_encoder={Decimal: str})
+
+
+@router.post('/san-xuat/ke-hoach', status_code=201, dependencies=[Depends(require_permission('ton_kho_nguyen_lieu', 'SUA'))])
+def create_forecast_plan(payload: ForecastPlanInput, db: Session = Depends(get_db)):
+    return jsonable_encoder(ProductionPlanService().create(db, payload), custom_encoder={Decimal: str})
+
+
+@router.get('/phieu-xuat-lich-su', dependencies=[Depends(require_permission('ton_kho_nguyen_lieu', 'XEM'))])
+def historical_issue_list(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100),
+                          search: str = Query('', max_length=100), db: Session = Depends(get_db)):
+    from src.services.historical_issue_reader import historical_issues
+    return jsonable_encoder(historical_issues(db, offset, limit, search), custom_encoder={Decimal: str})
+
+
 @router.post('/san-xuat/{code}/giu', dependencies=[Depends(require_permission('ton_kho_nguyen_lieu', 'SUA'))])
-def reserve(code: str, db: Session = Depends(get_db)):
-    return StockProductionService().reserve(db, code)
+def reserve(code: str, payload: ReserveRequest | None = None, db: Session = Depends(get_db)):
+    return jsonable_encoder(StockProductionService().reserve(db, code, payload), custom_encoder={Decimal: str})
 
 
 @router.post('/san-xuat/{code}/xuat', dependencies=[Depends(require_permission('ton_kho_nguyen_lieu', 'SUA'))])
@@ -107,7 +125,8 @@ def create_ton_kho(payload: TonKhoCreate, db: Session = Depends(get_db),
     from src.services.stock_accounting_service import StockAccountingService
     current, _ = StockAccountingService().lock(db, payload.ma_nguyen_lieu, required=False)
     if current is not None:
-        require_permission('ton_kho_nguyen_lieu', 'SUA')(db=db, current_user=user)
+        from src.dependencies.permission_dependency import _get_selected_permissions
+        require_permission('ton_kho_nguyen_lieu', 'SUA')(context=(user, _get_selected_permissions(db, user)))
     return controller.create(db, payload)
 
 

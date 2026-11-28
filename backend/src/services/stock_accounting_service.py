@@ -80,7 +80,11 @@ class StockAccountingService:
         values["so_luong_book"] = held
         initial = stock is None
         if stock is None or recorded > stock.ngay_ghi_nhan:
-            stock = self.repository.add(db, {**values, "ma_nguyen_lieu": code, "ngay_ghi_nhan": recorded})
+            # Retain legacy metadata on new snapshots; the non-null DB columns
+            # are no longer inputs to inventory or purchasing decisions.
+            legacy = {key: getattr(stock, key) if stock else Decimal("0")
+                      for key in ("ton_kho_an_toan", "ton_kho_toi_da")}
+            stock = self.repository.add(db, {**values, **legacy, "ma_nguyen_lieu": code, "ngay_ghi_nhan": recorded})
         else:
             self.repository.update(db, stock, values)
         self.record(db, stock, before, held, "TON_DAU_KY" if initial else "KIEM_KE", f"{code}/{recorded}",

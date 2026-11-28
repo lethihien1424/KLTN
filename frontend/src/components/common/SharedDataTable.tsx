@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import "./SharedDataTable.css";
 
 export type SharedDataTableColumn<T> = {
   key: string;
-  title: string;
+  title: ReactNode;
   render: (row: T) => ReactNode;
   width?: string | number;
   align?: "left" | "center" | "right";
@@ -25,6 +25,7 @@ type Props<T> = {
   emptyMessage?: ReactNode;
   loadingMessage?: ReactNode;
   legacy?: boolean;
+  renderExpanded?: (row: T) => ReactNode;
 };
 
 const PAGE_SIZES = [10, 30, 50, 100, 300, 500, 700];
@@ -44,6 +45,7 @@ export default function SharedDataTable<T>({
   emptyMessage = "Không có dữ liệu phù hợp.",
   loadingMessage = "Đang tải dữ liệu...",
   legacy = false,
+  renderExpanded,
 }: Props<T>) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(Math.max(page, 1), pageCount);
@@ -86,7 +88,8 @@ export default function SharedDataTable<T>({
             ) : visibleRows.length === 0 ? (
               <tr><td className="shared-table-state" colSpan={columns.length}>{emptyMessage}</td></tr>
             ) : visibleRows.map(row => (
-              <tr key={rowKey(row)}>
+              <Fragment key={rowKey(row)}>
+              <tr>
                 {columns.map(column => (
                   <td
                     key={column.key}
@@ -97,6 +100,8 @@ export default function SharedDataTable<T>({
                   </td>
                 ))}
               </tr>
+              {renderExpanded?.(row)}
+              </Fragment>
             ))}
           </tbody>
         </table>

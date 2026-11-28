@@ -15,7 +15,10 @@ class DuLieuBanHangCreateRequest(BaseModel):
     ma_don_hang: str = Field(min_length=1, max_length=50)
     ma_san_pham: str = Field(min_length=1, max_length=20)
     ngay_ban: date
-    ngay_giao_hang: date | None = None
+    ngay_giao_hang: date | None = Field(
+        default=None,
+        description="Ngày giao dự kiến khi chờ giao; ngày giao thực tế khi đã giao.",
+    )
     so_luong: int = Field(strict=True, gt=0, le=2147483647)
     trang_thai_don_hang: TrangThaiDonHang = "CHO_GIAO_HANG"
     gia_goc: Decimal | None = Field(default=None, ge=0, max_digits=15, decimal_places=2)
@@ -41,15 +44,15 @@ class DuLieuBanHangCreateRequest(BaseModel):
             raise ValueError("Đơn không có khuyến mãi thì mức giảm phải bằng 0 và không được gắn CTKM.")
 
         today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
-        if self.trang_thai_don_hang == "CHO_GIAO_HANG":
-            if self.ngay_giao_hang is not None:
-                raise ValueError("Đơn chờ giao chưa có ngày giao thực tế.")
-        else:
+        if self.ngay_giao_hang is not None and self.ngay_giao_hang < self.ngay_ban:
+            raise ValueError("Ngày giao không được trước ngày bán.")
+
+        # Pending orders may retain an expected delivery date, including future
+        # dates. Delivered orders must still describe an event that has happened.
+        if self.trang_thai_don_hang == "DA_GIAO_HANG":
             if self.ngay_ban > today:
                 raise ValueError("Đơn đã giao không được có ngày bán tương lai.")
             if self.ngay_giao_hang is not None:
-                if self.ngay_giao_hang < self.ngay_ban:
-                    raise ValueError("Ngày giao không được trước ngày bán.")
                 if self.ngay_giao_hang > today:
                     raise ValueError("Ngày giao thực tế không được ở tương lai.")
 

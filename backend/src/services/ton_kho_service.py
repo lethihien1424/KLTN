@@ -19,8 +19,7 @@ class TonKhoService:
         return {
             **{key: getattr(snapshot, key) for key in (
                 "ma_nguyen_lieu", "ngay_ghi_nhan", "ton_kho_thuc_te",
-                "so_luong_book", "ton_kho_kha_dung", "ton_kho_an_toan",
-                "ton_kho_toi_da", "trang_thai",
+                "so_luong_book", "ton_kho_kha_dung", "trang_thai",
             )},
             "ten_nguyen_lieu": material.ten_nguyen_lieu,
             "don_vi_do_luong": material.don_vi_do_luong,

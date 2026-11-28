@@ -1917,7 +1917,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import and_, desc, func, select
+from sqlalchemy import Date, and_, desc, func, select
 
 from src.models.chi_tiet_cong_thuc_model import ChiTietCongThuc
 from src.models.chi_tiet_don_mua import ChiTietDonMua
@@ -2050,7 +2050,7 @@ class DashboardRepository:
             .where(
                 NguyenLieu.trang_thai == "DANG_SU_DUNG",
                 TonKhoNguyenLieu.ton_kho_kha_dung
-                < TonKhoNguyenLieu.ton_kho_an_toan,
+                <= 0,
             )
             .order_by(
                 TonKhoNguyenLieu.ma_nguyen_lieu
@@ -3240,24 +3240,10 @@ class DashboardRepository:
                 stock.ton_kho_kha_dung or 0
             )
 
-            safety = float(
-                stock.ton_kho_an_toan or 0
-            )
-
-            shortage = max(
-                0.0,
-                safety - available,
-            )
-
             total_actual += actual
             total_book += booked
 
-            if available <= 0:
-                level = "KHAN_CAP"
-            elif available < safety:
-                level = "CANH_BAO"
-            else:
-                level = "AN_TOAN"
+            level = "CON_TON" if available > 0 else "HET_TON"
 
             item = {
                 "ma_nguyen_lieu": material.ma_nguyen_lieu,
@@ -3266,14 +3252,12 @@ class DashboardRepository:
                 "so_luong_book": booked,
                 "ton_kho_thuc_te": actual,
                 "ton_kho_kha_dung": available,
-                "ton_kho_an_toan": safety,
-                "so_luong_thieu_an_toan": shortage,
                 "muc_do_canh_bao": level,
             }
 
             items.append(item)
 
-            if level in ("KHAN_CAP", "CANH_BAO"):
+            if level == "HET_TON":
                 alerts.append(item)
 
         return {
@@ -3514,166 +3498,31 @@ class DashboardRepository:
 
     @staticmethod
     def get_material_demand_stats(db):
-        materials = db.scalars(
-            select(NguyenLieu)
-            .where(
-                NguyenLieu.trang_thai == "DANG_SU_DUNG"
-            )
-        ).all()
-
-        latest = (
-            select(
-                TonKhoNguyenLieu.ma_nguyen_lieu.label(
-                    "material_code"
-                ),
-                func.max(
-                    TonKhoNguyenLieu.ngay_ghi_nhan
-                ).label("recorded_date"),
-            )
-            .group_by(
-                TonKhoNguyenLieu.ma_nguyen_lieu
-            )
-            .subquery()
-        )
-
-        stocks = {
-            stock.ma_nguyen_lieu: stock
-            for stock in db.scalars(
-                select(TonKhoNguyenLieu)
-                .join(
-                    latest,
-                    and_(
-                        TonKhoNguyenLieu.ma_nguyen_lieu
-                        == latest.c.material_code,
-                        TonKhoNguyenLieu.ngay_ghi_nhan
-                        == latest.c.recorded_date,
-                    ),
-                )
-            ).all()
-        }
-
-        history = (
-            DashboardRepository._latest_successful_history(
-                db
-            )
-        )
-
-        forecast_sums = {}
-
-        if history is not None:
-            forecast_sums = dict(
-                db.execute(
-                    select(
-                        ChiTietLichSuDuBao.ma_nguyen_lieu,
-                        func.sum(
-                            func.coalesce(
-                                ChiTietLichSuDuBao.so_luong_du_bao_kg,
-                                ChiTietLichSuDuBao.so_luong_du_bao,
-                                0,
-                            )
-                        ),
-                    )
-                    .where(
-                        ChiTietLichSuDuBao.ma_lich_su_du_bao
-                        == history.ma_lich_su_du_bao,
-                        ChiTietLichSuDuBao.ma_nguyen_lieu.is_not(
-                            None
-                        ),
-                    )
-                    .group_by(
-                        ChiTietLichSuDuBao.ma_nguyen_lieu
-                    )
-                ).all()
-            )
-
-        if not forecast_sums:
+        from src.services.nhu_cau_nguyen_lieu_service import NhuCauNguyenLieuService
+        history = DashboardRepository._latest_successful_history(db)
+        if history is None:
             return {
-                "co_du_lieu_du_bao": False,
-                "thong_bao": (
-                    "Lần dự báo mới nhất chưa có dữ liệu "
-                    "quy đổi nguyên liệu. Cần chạy chức năng "
-                    "Nhu cầu nguyên liệu để có số liệu thực."
-                ),
-                "ma_lich_su_du_bao": (
-                    history.ma_lich_su_du_bao
-                    if history
-                    else None
-                ),
-                "tong_nhu_cau": 0,
-                "tong_can_mua": 0,
-                "top_demand": [],
-                "least_demand": [],
-                "all_demand": [],
+                "co_du_lieu_du_bao": False, "thong_bao": "Chưa có kết quả dự báo.",
+                "ma_lich_su_du_bao": None, "tong_nhu_cau": 0, "tong_can_mua": 0,
+                "top_demand": [], "least_demand": [], "all_demand": [],
             }
-
-        items = []
-        total_demand = 0.0
-        total_need_buy = 0.0
-
-        for material in materials:
-            stock = stocks.get(
-                material.ma_nguyen_lieu
-            )
-
-            available = (
-                float(stock.ton_kho_kha_dung or 0)
-                if stock
-                else 0.0
-            )
-
-            safety = (
-                float(stock.ton_kho_an_toan or 0)
-                if stock
-                else 0.0
-            )
-
-            forecast_qty = float(
-                forecast_sums.get(
-                    material.ma_nguyen_lieu
-                )
-                or 0
-            )
-
-            need_buy = max(
-                0.0,
-                forecast_qty + safety - available,
-            )
-
-            total_demand += forecast_qty
-            total_need_buy += need_buy
-
-            items.append(
-                {
-                    "ma_nguyen_lieu": material.ma_nguyen_lieu,
-                    "ten_nguyen_lieu": material.ten_nguyen_lieu,
-                    "don_vi_do_luong": material.don_vi_do_luong,
-                    "nhu_cau": round(forecast_qty, 2),
-                    "ton_kho_kha_dung": round(available, 2),
-                    "ton_kho_an_toan": round(safety, 2),
-                    "luong_can_mua": round(need_buy, 2),
-                }
-            )
-
-        sorted_desc = sorted(
-            items,
-            key=lambda item: item["nhu_cau"],
-            reverse=True,
-        )
-
-        sorted_asc = sorted(
-            items,
-            key=lambda item: item["nhu_cau"],
-        )
-
+        demand = NhuCauNguyenLieuService().preview(db, history.ma_lich_su_du_bao)
+        items = [{
+            "ma_nguyen_lieu": row["ma_nguyen_lieu"],
+            "ten_nguyen_lieu": row["ten_nguyen_lieu"], "don_vi_do_luong": "kg",
+            "nhu_cau": float(row["nhu_cau_con_lai_kg"]),
+            "ton_kho_kha_dung": float(row["ton_kho_kha_dung"]),
+            "luong_can_mua": float(row["so_luong_can_mua_kg"]),
+        } for row in demand["chi_tiet"]]
+        ordered = sorted(items, key=lambda row: row["nhu_cau"], reverse=True)
         return {
-            "co_du_lieu_du_bao": True,
-            "thong_bao": None,
+            "co_du_lieu_du_bao": True, "thong_bao": demand.get("canh_bao_tien_do"),
             "ma_lich_su_du_bao": history.ma_lich_su_du_bao,
-            "tong_nhu_cau": round(total_demand, 2),
-            "tong_can_mua": round(total_need_buy, 2),
-            "top_demand": sorted_desc[:10],
-            "least_demand": sorted_asc[:10],
-            "all_demand": sorted_desc,
+            "tong_nhu_cau": round(sum(row["nhu_cau"] for row in items), 2),
+            "tong_can_mua": round(sum(row["luong_can_mua"] for row in items), 2),
+            "top_demand": ordered[:10],
+            "least_demand": sorted(items, key=lambda row: row["nhu_cau"])[:10],
+            "all_demand": ordered,
         }
 
     # ==================== ĐƠN MUA NGUYÊN LIỆU ====================

@@ -12,7 +12,7 @@ from src.services.stock_detail_service import filtered_stocks, stock_status
 from src.services.ton_kho_service import TonKhoService
 from src.services.bom_excel_service import workbook_bytes, append_text_safe, MAX_BYTES, MAX_ROWS
 
-COLUMNS = ["Mã nguyên liệu", "Tồn thực tế", "Mức tồn an toàn", "Mức tồn tối đa", "Ngày kiểm kê", "Lý do", "Ghi chú"]
+COLUMNS = ["Mã nguyên liệu", "Tồn hiện tại", "Ngày kiểm kê", "Lý do", "Ghi chú"]
 
 
 class StockExcelService:
@@ -24,10 +24,9 @@ class StockExcelService:
         sheet.title = "TonKho"
         append_text_safe(sheet, COLUMNS)
         guide = workbook.create_sheet("HuongDan")
-        for text in ["Giữ nguyên sheet TonKho và 7 cột. Chỉ dùng .xlsx, tối đa 10 MB/10.000 dòng.",
+        for text in ["Giữ nguyên sheet TonKho và 5 cột. Chỉ dùng .xlsx, tối đa 10 MB/10.000 dòng.",
                      "Mỗi nguyên liệu một dòng; số lượng theo đơn vị trong danh mục nguyên liệu; không quy đổi ngầm.",
-                     "Tồn thực tế bắt buộc >= 0, tối đa 2 chữ số lẻ. Không nhập đã giữ hoặc tồn khả dụng.",
-                     "Mức an toàn/tối đa có thể để trống để giữ cấu hình hiện tại; nguyên liệu chưa có tồn phải nhập cả hai. Tối đa >= an toàn.",
+                     "Tồn hiện tại bắt buộc >= 0, tối đa 2 chữ số lẻ. Không nhập đã giữ hoặc có thể sử dụng.",
                      "Ngày kiểm kê yyyy-mm-dd, không ở tương lai hoặc trước snapshot mới nhất.",
                      "Lý do dùng mã hoặc tên lý do đang sử dụng, áp dụng Điều chỉnh tồn kho. Khác bắt buộc ghi chú.",
                      "Chỉ ghi nhận tồn đầu kỳ/kiểm kê; không thay thế quy trình nhận hàng đơn mua. Không xóa lịch sử."]:
@@ -60,7 +59,7 @@ class StockExcelService:
                 raise HTTPException(422, "Thiếu sheet TonKho trong template.")
             sheet = workbook["TonKho"]
             if sheet.max_column != len(COLUMNS) or sheet.max_row > MAX_ROWS + 1:
-                raise HTTPException(422, "File cần đúng 7 cột và tối đa 10.000 dòng.")
+                raise HTTPException(422, "File cần đúng 5 cột và tối đa 10.000 dòng.")
             if [c.value for c in next(sheet.iter_rows(max_row=1))] != COLUMNS:
                 raise HTTPException(422, "Tên hoặc thứ tự cột không đúng template.")
             records, errors = [], []
@@ -92,18 +91,16 @@ class StockExcelService:
                     stock = history[0][0] if history else None
                 if material is None or material.trang_thai != "DANG_SU_DUNG":
                     raise HTTPException(422, "Nguyên liệu không tồn tại hoặc đã ngừng sử dụng.")
-                raw_reason = str(values[5] or "").strip()
+                raw_reason = str(values[3] or "").strip()
                 reasons = list(db.scalars(select(LyDo).join(LyDoChucNang).where(
                     LyDo.trang_thai == "DANG_SU_DUNG", LyDoChucNang.chuc_nang == "DIEU_CHINH_TON_KHO",
                     or_(LyDo.ma_ly_do == raw_reason, LyDo.ten_ly_do == raw_reason))))
                 if len(reasons) != 1:
                     raise HTTPException(422, "Lý do thiếu, không hợp lệ hoặc trùng tên; hãy dùng mã lý do.")
-                recorded = values[4].date() if isinstance(values[4], datetime) else values[4]
+                recorded = values[2].date() if isinstance(values[2], datetime) else values[2]
                 payload = TonKhoCreate(ma_nguyen_lieu=code, ton_kho_thuc_te=values[1],
-                    ton_kho_an_toan=values[2] if values[2] is not None else (stock.ton_kho_an_toan if stock else None),
-                    ton_kho_toi_da=values[3] if values[3] is not None else (stock.ton_kho_toi_da if stock else None),
                     ngay_ghi_nhan=recorded, trang_thai=stock.trang_thai if stock else "DANG_SU_DUNG",
-                    ly_do_id=reasons[0].id, ghi_chu=str(values[6]) if values[6] is not None else None)
+                    ly_do_id=reasons[0].id, ghi_chu=str(values[4]) if values[4] is not None else None)
                 self.accounting.reason(db, payload.ly_do_id, payload.ghi_chu)
                 if payload.ngay_ghi_nhan > local_today() or (stock and payload.ngay_ghi_nhan < stock.ngay_ghi_nhan):
                     raise HTTPException(422, "Ngày kiểm kê tương lai hoặc trước bản ghi tồn kho mới nhất.")
@@ -142,14 +139,14 @@ class StockExcelService:
         workbook = Workbook()
         sheet = workbook.active
         sheet.title = "TonKho"
-        sheet.append(["Mã nguyên liệu", "Tên nguyên liệu", "Đơn vị", "Tồn thực tế", "Đã giữ", "Tồn khả dụng",
-                      "Tồn an toàn", "Tồn tối đa", "Tình trạng", "Ngày cập nhật gần nhất"])
-        labels = {"TON_AM": "Tồn khả dụng âm", "CAN_NHAP": "Cần bổ sung", "BINH_THUONG": "Bình thường"}
+        sheet.append(["Mã nguyên liệu", "Tên nguyên liệu", "Đơn vị", "Tồn hiện tại", "Đã giữ", "Có thể sử dụng",
+                      "Hàng đang về", "Tình trạng", "Ngày cập nhật gần nhất"])
+        labels = {"CON_TON": "Còn tồn", "HET_TON": "Hết tồn"}
         updated = dict(db.execute(select(StockMovement.ma_nguyen_lieu, func.max(StockMovement.thoi_gian))
                                   .group_by(StockMovement.ma_nguyen_lieu)).all())
         for row in filtered_stocks(db, **filters):
             append_text_safe(sheet, [row[k] for k in ("ma_nguyen_lieu", "ten_nguyen_lieu", "don_vi_do_luong",
-                             "ton_kho_thuc_te", "so_luong_book", "ton_kho_kha_dung", "ton_kho_an_toan", "ton_kho_toi_da")]
+                             "ton_kho_thuc_te", "so_luong_book", "ton_kho_kha_dung", "hang_dang_ve")]
                              + [labels[stock_status(row)], updated.get(row["ma_nguyen_lieu"], row["ngay_ghi_nhan"]).isoformat()])
         self.style(sheet)
         return workbook_bytes(workbook)

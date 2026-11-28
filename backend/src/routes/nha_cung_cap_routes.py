@@ -72,6 +72,7 @@ from src.core.database import get_db
 from src.dependencies.permission_dependency import require_permission
 from src.services.supplier_score_preview_service import SupplierScorePreviewService
 from src.schemas.nha_cung_cap_schema import NhaCungCapScoreConfirm
+from src.schemas.nha_cung_cap_schema import NhaCungCapDetailResponse
 from src.schemas.nha_cung_cap_schema import (
     NhaCungCapCreate,
     NhaCungCapResponse,
@@ -119,9 +120,9 @@ def list_nha_cung_cap(
     return controller.list(db, search=search, trang_thai=trang_thai)
 
 
-@router.get('/{ma_ncc}', response_model=NhaCungCapResponse, dependencies=[Depends(require_permission('nha_cung_cap', 'XEM'))])
+@router.get('/{ma_ncc}', response_model=NhaCungCapDetailResponse, dependencies=[Depends(require_permission('nha_cung_cap', 'XEM'))])
 def detail_nha_cung_cap(ma_ncc: str, db: Session = Depends(get_db)):
-    return controller.detail(db, ma_ncc)
+    return controller.service.detail_response(db, ma_ncc)
 
 
 @router.post('', response_model=NhaCungCapResponse, status_code=201, dependencies=[Depends(require_permission('nha_cung_cap', 'THEM'))])

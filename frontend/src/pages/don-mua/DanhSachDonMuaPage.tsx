@@ -1,8 +1,9 @@
 import ActionIconButton from "../../components/common/ActionIconButton";
 //D:\KLTN\KLTN\frontend\src\pages\don-mua\DanhSachDonMuaPage.tsx
 import RecordHistoryButton from "../../components/common/RecordHistoryButton";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
+import DataOrigin from "../../components/common/DataOrigin";
 import { navigate } from "../../routes/navigation";
 import DataTable from "../../components/common/DataTable";
 import DonMuaForm from "./DonMuaForm";
@@ -29,6 +30,18 @@ import { usePurchaseExcelActions } from "./usePurchaseExcelActions";
 export default function DanhSachDonMuaPage({ approval = false }: { approval?: boolean }) {
   const { can } = useAuth();
   const resource = useResource(listOrders);
+  useEffect(() => {
+    const refresh = () => resource.refetch();
+    const visible = () => { if (document.visibilityState === "visible") refresh(); };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, []);
   const [status, setStatus] = useState(approval ? "CHUA_DUYET" : "");
   const mutation = useMutation();
   const [review, setReview] = useState<{ id: string; action: "approve" | "reject" } | null>(null);
@@ -37,9 +50,10 @@ export default function DanhSachDonMuaPage({ approval = false }: { approval?: bo
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [open, setOpen] = useState(false);
+  const invalidDates = !!from && !!to && from > to;
   const excel = usePurchaseExcelActions({
     filters: { search, ma_ncc: supplier, trang_thai: status, ngay_dat_tu: from, ngay_dat_den: to },
-    loading: resource.loading, onImported: resource.refetch,
+    loading: resource.loading || invalidDates, onImported: resource.refetch,
   });
   const rows = useMemo(
     () =>
@@ -51,7 +65,7 @@ export default function DanhSachDonMuaPage({ approval = false }: { approval?: bo
           (!to || r.ngay_dat_hang <= to) &&
           `${r.ma_don_mua} ${r.ten_ncc} ${r.ma_de_xuat ?? ""}`
             .toLowerCase()
-            .includes(search.toLowerCase()),
+            .includes(search.trim().toLowerCase()),
       ),
     [resource.data, status, search, supplier, from, to],
   );
@@ -153,17 +167,18 @@ export default function DanhSachDonMuaPage({ approval = false }: { approval?: bo
             Làm mới
           </button>
         </div>
-        {resource.loading ? (
+        {invalidDates ? <p role="alert">Ngày đặt từ không được sau ngày đến.</p> : resource.loading ? (
           <LoadingState />
         ) : resource.error ? (
           <ErrorState message={resource.error} retry={resource.refetch} />
         ) : (
           <DataTable
+            key={JSON.stringify([status, search.trim(), supplier, from, to])}
             rows={rows}
             rowKey={(r) => r.ma_don_mua}
             onRowClick={(r) => navigate(`/don-mua/${r.ma_don_mua}`)}
             columns={[
-              { key: "id", label: "Mã đơn", render: (r) => r.ma_don_mua },
+              { key: "id", label: "Mã đơn", render: (r) => <>{r.ma_don_mua}<DataOrigin value={r} /></> },
               {
                 key: "supplier",
                 label: "Nhà cung cấp",

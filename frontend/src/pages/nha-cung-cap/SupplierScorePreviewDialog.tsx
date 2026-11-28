@@ -125,7 +125,6 @@ function SupplierPanel({ row, policy, onReceipt }: { row: SupplierScoreItem; pol
       </details>
       <div className="score-source-actions">
         {can("DON_MUA_VIEW") && <a className="pm-link" target="_blank" rel="noreferrer" href={`#/lich-su-nhap-nguyen-lieu?ma_ncc=${encodeURIComponent(row.ma_ncc)}`}>Lịch sử nhập nguyên liệu ↗</a>}
-        {can("NGUYEN_LIEU_NCC_VIEW") && <a className="pm-link" target="_blank" rel="noreferrer" href={`#/nha-cung-cap/cung-ung?ncc=${encodeURIComponent(row.ma_ncc)}`}>Thông tin thời gian giao NCC ↗</a>}
       </div>
     </section>}
   </>;

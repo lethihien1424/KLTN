@@ -945,22 +945,14 @@ export interface InventoryAlertItem {
   ton_kho_thuc_te: string;
   so_luong_book: string;
   ton_kho_kha_dung: string;
-  ton_kho_an_toan: string;
-  so_luong_thieu_an_toan: string;
 
-  muc_do_canh_bao:
-    | "KHAN_CAP"
-    | "CANH_BAO"
-    | "AN_TOAN";
+  muc_do_canh_bao: "CON_TON" | "HET_TON";
 }
 
 export interface InventoryAlertSummary {
   tong_so_nguyen_lieu: number;
-  duoi_ton_an_toan: number;
-  khan_cap: number;
-  canh_bao: number;
-  an_toan: number;
-  ty_le_an_toan: number;
+  het_ton: number;
+  con_ton: number;
 
   items: InventoryAlertItem[];
 }
@@ -1067,13 +1059,8 @@ export interface InventoryStockItem {
   so_luong_book: number;
   ton_kho_thuc_te: number;
   ton_kho_kha_dung: number;
-  ton_kho_an_toan: number;
-  so_luong_thieu_an_toan: number;
 
-  muc_do_canh_bao:
-    | "KHAN_CAP"
-    | "CANH_BAO"
-    | "AN_TOAN";
+  muc_do_canh_bao: "CON_TON" | "HET_TON";
 }
 
 export interface InventoryStockStatsResponse {
@@ -1195,7 +1182,6 @@ export interface MaterialDemandItem {
 
   nhu_cau: number;
   ton_kho_kha_dung: number;
-  ton_kho_an_toan: number;
   luong_can_mua: number;
 }
 

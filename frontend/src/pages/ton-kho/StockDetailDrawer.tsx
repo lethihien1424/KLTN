@@ -1,5 +1,6 @@
 import { useState } from "react";
 import DataTable from "../../components/common/DataTable";
+import DataOrigin from "../../components/common/DataOrigin";
 import { FormDrawer, LoadingState, ErrorState, useResource, formatNumber, formatDate } from "../../components/common/PurchaseUI";
 import { getStockDetail, stockLevelLabel } from "../../services/tonKhoService";
 
@@ -19,7 +20,7 @@ export default function StockDetailDrawer({ code, onClose }: { code: string; onC
         <dl className="stock-details">
           <dt>Nguyên liệu</dt><dd>{stock.ten_nguyen_lieu} · {stock.ma_nguyen_lieu}</dd>
           <dt>Đơn vị tính</dt><dd>{stock.don_vi_do_luong}</dd>
-          {([ ["Tồn thực tế", stock.ton_kho_thuc_te], ["Đã giữ", stock.so_luong_book], ["Tồn khả dụng", stock.ton_kho_kha_dung], ["Tồn an toàn", stock.ton_kho_an_toan], ["Tồn tối đa", stock.ton_kho_toi_da], ["Hàng đang về", detail.hang_dang_ve] ] as const).map(([label, value]) => <div key={label} style={{ display: "contents" }}><dt>{label}</dt><dd>{formatNumber(value)} {stock.don_vi_do_luong}</dd></div>)}
+          {([ ["Tồn hiện tại", stock.ton_kho_thuc_te], ["Đã giữ", stock.so_luong_book], ["Có thể sử dụng", stock.ton_kho_kha_dung], ["Hàng đang về", detail.hang_dang_ve] ] as const).map(([label, value]) => <div key={label} style={{ display: "contents" }}><dt>{label}</dt><dd>{formatNumber(value)} {stock.don_vi_do_luong}</dd></div>)}
           <dt>Ngày ghi nhận gần nhất</dt><dd>{formatDate(stock.ngay_ghi_nhan)}</dd>
           {detail.ngay_cap_nhat_gan_nhat && <><dt>Cập nhật gần nhất</dt><dd>{new Date(detail.ngay_cap_nhat_gan_nhat).toLocaleString("vi-VN")}</dd></>}
           <dt>Tình trạng</dt><dd>{stockLevelLabel(stock)}</dd>
@@ -28,9 +29,13 @@ export default function StockDetailDrawer({ code, onClose }: { code: string; onC
         <h3>Nguyên liệu giữ theo kế hoạch</h3>
         <DataTable rows={detail.giu_theo_ke_hoach} rowKey={(r) => r.ma_ke_hoach} columns={[
           { key: "plan", label: "Kế hoạch/BOM", render: (r) => `${r.ma_ke_hoach} / ${r.ma_cong_thuc}` },
-          { key: "held", label: "Đã giữ ban đầu", render: (r) => formatNumber(r.so_luong_giu) },
+          { key: "product", label: "Sản phẩm", render: (r) => r.ten_san_pham ? `${r.ten_san_pham} · ${formatNumber(r.so_luong_san_xuat ?? 0)} sản phẩm` : "Kế hoạch cũ" },
+          { key: "source", label: "Nguồn kế hoạch", render: (r) => r.ma_lich_su_du_bao ? `Dự báo ${r.ma_lich_su_du_bao}` : r.ma_don_hang ? `Đơn hàng ${r.ma_don_hang}` : "Đơn hàng" },
+          { key: "required", label: "Cần theo kế hoạch", render: (r) => `${formatNumber(r.so_luong_can ?? r.so_luong_giu)} ${stock.don_vi_do_luong}` },
+          { key: "held", label: "Tổng đã giữ", render: (r) => `${formatNumber(r.so_luong_giu)} ${stock.don_vi_do_luong}` },
           { key: "issued", label: "Đã xuất", render: (r) => formatNumber(r.so_luong_xuat) },
           { key: "remaining", label: "Còn giữ", render: (r) => r.da_huy === "Y" ? "Đã hủy giữ" : formatNumber(Number(r.so_luong_giu) - Number(r.so_luong_xuat)) },
+          { key: "shortage", label: "Còn thiếu", render: (r) => `${formatNumber(r.so_luong_con_thieu ?? 0)} ${stock.don_vi_do_luong}` },
         ]} />
       </>}
       {tab === 1 && <>
@@ -44,7 +49,7 @@ export default function StockDetailDrawer({ code, onClose }: { code: string; onC
           { key: "held", label: "Đã giữ trước → sau", render: (r) => `${formatNumber(r.giu_truoc)} → ${formatNumber(r.giu_sau)}` },
           { key: "ref", label: "Tham chiếu", render: (r) => r.tham_chieu },
           { key: "actor", label: "Người thực hiện", render: (r) => `${r.ten_nguoi_thuc_hien} (${r.nguoi_thuc_hien})` },
-          { key: "reason", label: "Lý do / Ghi chú", render: (r) => <>{r.ly_do}<div className="pm-small">{r.ghi_chu}</div></> },
+          { key: "reason", label: "Lý do / Ghi chú", render: (r) => <>{r.ly_do || "—"}<div className="pm-small">{r.ghi_chu || "—"}</div><DataOrigin value={r} /></> },
         ]} />
       </>}
       {tab === 2 && <><p>{stock.ten_nguyen_lieu} · {stock.don_vi_do_luong}. Hàng đang về là phần chưa được chấp nhận của đơn còn mở. Đơn đã chốt không còn tính hàng chờ giao.</p><DataTable rows={detail.don_mua} rowKey={(r) => r.ma_don_mua} columns={[

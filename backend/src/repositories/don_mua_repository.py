@@ -21,7 +21,10 @@ class DonMuaRepository:
             query = query.where(DonMuaNguyenLieu.ngay_dat_hang >= ngay_dat_tu)
         if ngay_dat_den is not None:
             query = query.where(DonMuaNguyenLieu.ngay_dat_hang <= ngay_dat_den)
-        return db.execute(query.order_by(DonMuaNguyenLieu.ma_don_mua)).all()
+        return db.execute(query.order_by(
+            DonMuaNguyenLieu.ngay_dat_hang.desc(),
+            DonMuaNguyenLieu.ma_don_mua.desc(),
+        )).all()
 
     @staticmethod
     def get(db, code, lock=False):

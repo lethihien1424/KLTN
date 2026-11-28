@@ -35,6 +35,7 @@ import {
   getProductGroups,
   getProducts,
   importProducts,
+  productStatusLabels,
   updateProduct,
   type Product,
   type ProductInput,
@@ -93,9 +94,7 @@ function groupName(value: string | null): string {
 }
 
 function statusName(value: ProductStatus): string {
-  return value === "DANG_KINH_DOANH"
-    ? "Đang kinh doanh"
-    : "Ngưng kinh doanh";
+  return productStatusLabels[value];
 }
 
 function errorMessage(error: unknown): string {

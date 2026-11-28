@@ -511,6 +511,13 @@ export default function MainLayout({
         b.path.length - a.path.length,
     )[0];
 
+  const groupHome: Record<string, string> = {
+    materials: "/nguyen-lieu",
+    suppliers: "/nha-cung-cap",
+    purchasing: "/don-mua",
+    quan_tri: "/cau-hinh",
+  };
+
   const isOldPage = oldPages.includes(path);
 
   const unified =
@@ -580,31 +587,26 @@ export default function MainLayout({
                           /
                         </span>
 
-                        <span>
-                          {groupLabels[entry.group]}
-                        </span>
+                        {entry.path === path ? (
+                          <span aria-current="page">{groupLabels[entry.group]}</span>
+                        ) : (
+                          <a href={`#${groupHome[entry.group] ?? entry.path}`}>{groupLabels[entry.group]}</a>
+                        )}
                       </>
                     )}
-
-                    <span aria-hidden="true">
-                      /
-                    </span>
-
-                    <span>
-                      {entry.label}
-                    </span>
 
                     {entry.path !== path && (
                       <>
                         <span aria-hidden="true">
                           /
                         </span>
-
-                        <span>
-                          Chi tiết
-                        </span>
+                        <a href={`#${entry.path}`}>{entry.label}</a>
+                        <span aria-hidden="true">/</span>
+                        <span aria-current="page">{path.startsWith('/nha-cung-cap/') ? 'Chi tiết nhà cung cấp' : path.startsWith('/don-mua/') ? 'Chi tiết đơn mua' : 'Chi tiết'}</span>
                       </>
                     )}
+
+                    {entry.path === path && !groupLabels[entry.group] && <span aria-current="page">{entry.label}</span>}
                   </nav>
                 )}
 

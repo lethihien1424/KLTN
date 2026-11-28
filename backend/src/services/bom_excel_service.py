@@ -23,6 +23,22 @@ MAX_BYTES = 10 * 1024 * 1024
 
 
 def workbook_bytes(workbook):
+    # Shared download boundary. Keep codes, names, numeric/formula cells and
+    # functional import columns intact; only free-text note/reason columns.
+    from src.services.note_presentation import business_note
+    import unicodedata
+    for sheet in workbook.worksheets:
+        headers = [str(cell.value or '') for cell in sheet[1]]
+        def normalise(label):
+            return ''.join(c for c in unicodedata.normalize('NFD', label.lower().replace('đ', 'd')) if not unicodedata.combining(c)).replace('_', '').replace(' ', '')
+        note_columns = [index + 1 for index, header in enumerate(headers)
+                        if normalise(header) in ('ghichu', 'lydo', 'mota', 'diengiai', 'ghichutuchoi', 'lydokhongnhan')]
+        for index in note_columns:
+            for row in sheet.iter_rows(min_row=2, min_col=index, max_col=index):
+                cell = row[0]
+                if isinstance(cell.value, str) and cell.data_type != 'f':
+                    cell.value = business_note(cell.value) or '—'
+                    cell.data_type = 's'
     buffer = BytesIO()
     workbook.save(buffer)
     return buffer.getvalue()

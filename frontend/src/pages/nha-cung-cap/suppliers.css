@@ -1,0 +1,11 @@
+.purchase-page .pm-dialog.drawer.supplier-form-dialog { width: min(820px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); }
+.supplier-form-wide { grid-column: 1 / -1; }
+.purchase-page .supplier-form input[readonly] { background: #f1f5f9; color: #52637a; }
+.supplier-address { display: inline-block; max-width: 280px; white-space: normal; overflow-wrap: anywhere; }
+.supplier-detail-link { color: #1d4ed8; text-decoration: none; }
+.supplier-detail-link:hover { color: #1e40af; text-decoration: underline; }
+.supplier-detail-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; border-radius: 2px; }
+.supplier-general { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; }
+.supplier-general dt { color: #64748b; font-size: 13px; margin-bottom: 6px; }
+.supplier-general dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 640px) { .supplier-general { grid-template-columns: 1fr; } }

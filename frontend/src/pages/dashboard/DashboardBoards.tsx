@@ -51,7 +51,7 @@ function DemandCharts() {
   return <Frame resource={resource} note="Cân đối theo kết quả dự báo nguyên liệu đã lưu.">
     {!resource.data?.co_du_lieu_du_bao ? <p className="dv-state">{resource.data?.thong_bao || "Chưa có dữ liệu dự báo nguyên liệu."}</p> : <>
       <div className="dv-filters"><UnitSelect values={units} selected={unit} onChange={setUnit} /><label className="dv-field">Nhu cầu<select value={order} onChange={e => setOrder(e.target.value)}><option value="most">Nhiều nhất</option><option value="least">Ít nhất</option></select></label></div>
-      <ChartCard title="Nhu cầu, khả dụng, an toàn và cần mua" labels={rows.map(r => r.ten_nguyen_lieu)} series={[{ label: `Nhu cầu (${unit})`, values: rows.map(r => r.nhu_cau) }, { label: "Khả dụng", values: rows.map(r => r.ton_kho_kha_dung) }, { label: "An toàn", values: rows.map(r => r.ton_kho_an_toan) }, { label: "Cần mua", values: rows.map(r => r.luong_can_mua) }]} />
+      <ChartCard title="Nhu cầu, có thể sử dụng và cần mua thêm" labels={rows.map(r => r.ten_nguyen_lieu)} series={[{ label: `Nhu cầu (${unit})`, values: rows.map(r => r.nhu_cau) }, { label: "Có thể sử dụng", values: rows.map(r => r.ton_kho_kha_dung) }, { label: "Cần mua thêm", values: rows.map(r => r.luong_can_mua) }]} />
     </>}
   </Frame>;
 }

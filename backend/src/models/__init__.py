@@ -100,3 +100,6 @@ from src.models.don_mua_nguyen_lieu import DonMuaNguyenLieu
 from src.models.chi_tiet_don_mua import ChiTietDonMua
 from src.models.purchase_excel_import import PurchaseExcelImport
 from src.models.supply_confirmation import SupplyConfirmation
+from src.models.note_provenance_model import NoteProvenance
+# Transactional projection for new writes; legacy rows are projected on reads.
+import src.services.note_provenance

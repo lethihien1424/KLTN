@@ -389,7 +389,7 @@ from pydantic import BaseModel, field_serializer
 
 class DashboardMaterialSummary(BaseModel):
     tong_so: int
-    duoi_ton_an_toan: int
+    het_ton: int
 
 
 class DashboardPurchaseValues(BaseModel):
@@ -428,17 +428,13 @@ class DashboardInventoryAlert(BaseModel):
     ton_kho_thuc_te: Decimal
     so_luong_book: Decimal
     ton_kho_kha_dung: Decimal
-    ton_kho_an_toan: Decimal
-    so_luong_thieu_an_toan: Decimal
 
-    muc_do_canh_bao: str = "CANH_BAO"
+    muc_do_canh_bao: str = "HET_TON"
 
     @field_serializer(
         "ton_kho_thuc_te",
         "so_luong_book",
         "ton_kho_kha_dung",
-        "ton_kho_an_toan",
-        "so_luong_thieu_an_toan",
     )
     def serialize_quantity(
         self,
@@ -449,11 +445,8 @@ class DashboardInventoryAlert(BaseModel):
 
 class InventoryAlertSummary(BaseModel):
     tong_so_nguyen_lieu: int
-    duoi_ton_an_toan: int
-    khan_cap: int
-    canh_bao: int
-    an_toan: int
-    ty_le_an_toan: float
+    het_ton: int
+    con_ton: int
 
     items: list[DashboardInventoryAlert]
 
@@ -733,8 +726,6 @@ class InventoryStockItem(BaseModel):
     so_luong_book: float
     ton_kho_thuc_te: float
     ton_kho_kha_dung: float
-    ton_kho_an_toan: float
-    so_luong_thieu_an_toan: float
 
     muc_do_canh_bao: str
 
@@ -835,7 +826,6 @@ class MaterialDemandItem(BaseModel):
 
     nhu_cau: float
     ton_kho_kha_dung: float
-    ton_kho_an_toan: float
     luong_can_mua: float
 
 

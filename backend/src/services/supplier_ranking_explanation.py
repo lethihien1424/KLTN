@@ -48,7 +48,7 @@ def comparison_reason(higher, lower):
 def explain_ranking(mapping, material, quantity, forecast, status, confirmation, allocated, now,
                     min_price, score, coverage, price_score, price_part, performance_part, total):
     valid = confirmation is not None and confirmation.ngay_xac_nhan <= now < confirmation.hieu_luc_den
-    remaining = confirmation.so_luong_xac_nhan - allocated if confirmation else None
+    remaining = confirmation.so_luong_xac_nhan - allocated if valid else None
     capacity_formula = (f'{fmt(confirmation.so_luong_xac_nhan)} kg xác nhận − {fmt(allocated)} kg đã phân bổ = {fmt(remaining)} kg; '
                         f'so với {fmt(quantity)} kg cần mua → {STATUS_NAMES[status]}.' if valid else
                         "Chưa có xác nhận mới nhất còn hiệu lực trong phạm vi này; chưa phải cam kết giao hàng.")

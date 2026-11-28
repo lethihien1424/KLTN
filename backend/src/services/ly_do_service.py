@@ -36,26 +36,36 @@ def reason_response(db, reason):
     }
 
 
-def record_status_change(db, model, payload, actor, function, code):
+def record_status_change(db, model, payload, actor, function, code, allow_no_reason=False):
     # Lock the reason until the status change and audit snapshot commit together.
-    reason = db.scalar(select(LyDo).where(LyDo.id == payload.ly_do_id).with_for_update())
-    if reason is None or reason.trang_thai != 'DANG_SU_DUNG':
-        raise HTTPException(422, 'Lý do không tồn tại hoặc đã ngừng sử dụng.')
-    applicable = db.scalar(select(LyDoChucNang.id).where(LyDoChucNang.ly_do_id == reason.id, LyDoChucNang.chuc_nang == function))
-    if not applicable:
-        raise HTTPException(422, 'Lý do không áp dụng cho chức năng này.')
+    reason = None
+    if payload.ly_do_id:
+        reason = db.scalar(select(LyDo).where(LyDo.id == payload.ly_do_id).with_for_update())
+        if reason is None or reason.trang_thai != 'DANG_SU_DUNG':
+            raise HTTPException(422, 'Lý do không tồn tại hoặc đã ngừng sử dụng.')
+        applicable = db.scalar(select(LyDoChucNang.id).where(LyDoChucNang.ly_do_id == reason.id, LyDoChucNang.chuc_nang == function))
+        if not applicable:
+            raise HTTPException(422, 'Lý do không áp dụng cho chức năng này.')
+    elif not (allow_no_reason and function=='DOI_TRANG_THAI_NHA_CUNG_CAP' and payload.trang_thai=='DANG_HOAT_DONG'):
+        raise HTTPException(422,'Vui lòng chọn lý do.')
     note = (payload.ghi_chu or '').strip()
-    if reason.ten_ly_do.strip().casefold() == 'khác' and not note:
+    if reason is not None and reason.ten_ly_do.strip().casefold() == 'khác' and not note:
         raise HTTPException(422, 'Vui lòng nhập ghi chú khi chọn lý do "Khác".')
     if not actor:
         raise HTTPException(401, 'Chưa xác định người thực hiện.')
     snapshot = {'doi_tuong': code, 'trang_thai_cu': model.trang_thai, 'trang_thai_moi': payload.trang_thai,
-                'ly_do_id': reason.id, 'ly_do': reason.ten_ly_do, 'ghi_chu': note or None}
-    if db.info.get('audit_actor'):
+                'ly_do_id': reason.id if reason else None, 'ly_do': reason.ten_ly_do if reason else None, 'ghi_chu': note or None}
+    if db.info.get('audit_actor') and db.info.get('audit_request',{}).get('method') in ('POST','PUT','PATCH','DELETE'):
         db.info.setdefault('audit_reason', {})[code] = snapshot
     else:
+        fields = {'module':'Nhà cung cấp','chuc_nang':'Nhà cung cấp','ma_doi_tuong':code} if function=='DOI_TRANG_THAI_NHA_CUNG_CAP' else {}
+        if function == 'TU_CHOI_DE_XUAT_NHAP_HANG':
+            fields = {'module': 'Duyệt kế hoạch mua hàng', 'chuc_nang': 'Đề xuất nhập hàng', 'ma_doi_tuong': code,
+                      'thoi_gian': datetime.now(timezone.utc)}
         db.add(NhatKyHoatDong(ma_nhat_ky='NK' + uuid4().hex[:18], ma_nguoi_dung=actor,
-                             hanh_dong=function, ket_qua='THANH_CONG', mo_ta=json.dumps(snapshot, ensure_ascii=False)))
+                             hanh_dong='TU_CHOI' if function == 'TU_CHOI_DE_XUAT_NHAP_HANG' else function,
+                             ket_qua='THANH_CONG', mo_ta=json.dumps(snapshot, ensure_ascii=False),**fields))
+    return snapshot
 
 
 def write_reason(db, payload, actor, code=None, can_change_status=False):

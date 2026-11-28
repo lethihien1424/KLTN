@@ -2,11 +2,13 @@
 import RecordHistoryButton from "../../components/common/RecordHistoryButton";
 import { useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
+import DataOrigin from "../../components/common/DataOrigin";
 import DataTable from "../../components/common/DataTable";
 import ReviewDialog from "../../components/common/ReviewDialog";
 import DonMuaForm from "./DonMuaForm";
 import NhanHangDialog from "./NhanHangDialog";
 import OrderDeliveryHistory from "./DeliveryHistoryTable";
+import StockProductionDrawer from "../ton-kho/StockProductionDrawer";
 import {
   PageHeader,
   SummaryCard,
@@ -30,6 +32,7 @@ export default function ChiTietDonMuaPage({ id }: { id: string }) {
   const [receive, setReceive] = useState(false);
   const [tab, setTab] = useState("info");
   const [historyVersion, setHistoryVersion] = useState(0);
+  const [production, setProduction] = useState(false);
   const order = resource.data;
   if (resource.loading) return <LoadingState />;
   if (resource.error || !order)
@@ -51,7 +54,7 @@ export default function ChiTietDonMuaPage({ id }: { id: string }) {
             <a className="pm-btn" href="#/don-mua">
               ← Danh sách
             </a>
-            {pending && can("DON_MUA_UPDATE") && (
+            {pending && !order.ma_de_xuat && can("DON_MUA_UPDATE") && (
               <button className="pm-btn" onClick={() => setEdit(true)}>
                 Cập nhật
               </button>
@@ -109,6 +112,7 @@ export default function ChiTietDonMuaPage({ id }: { id: string }) {
       {tab === "history" && <OrderDeliveryHistory code={id} version={historyVersion} />}
       <section className="pm-panel" hidden={tab !== "info"}>
         <h2>Thông tin đơn mua</h2>
+        <DataOrigin value={order} />
         <dl className="pm-info">
           {order.nguon === "EXCEL_TRUC_TIEP" && <>
             <div><dt>Nguồn đơn</dt><dd>Import Excel trực tiếp · Không liên kết đề xuất</dd></div>
@@ -208,6 +212,11 @@ export default function ChiTietDonMuaPage({ id }: { id: string }) {
           ]}
         />
       </section>
+      {order.chi_tiet.some(line => Number(line.so_luong_thuc_nhan) > 0) && can("TON_KHO_VIEW") && can("TON_KHO_UPDATE") && <div className="pm-help">
+        <p>Nguyên liệu đã nhận được cộng vào kho, chưa tự giữ cho sản xuất. Chọn kế hoạch để giữ thêm phần còn thiếu từ tồn khả dụng.</p>
+        <button className="pm-btn" onClick={() => setProduction(true)}>Giữ nguyên liệu cho kế hoạch</button>
+      </div>}
+      {production && <StockProductionDrawer onClose={() => setProduction(false)} />}
       {order.trang_thai === "DA_NHAN_HANG" && (
         <div className="pm-help">
           Đơn đã nhận hàng; tồn kho đã được cập nhật.{" "}

@@ -14,6 +14,7 @@ from src.models.stock_movement_model import StockMovement
 from src.models.user_model import User
 from src.services.bom_excel_service import append_text_safe, workbook_bytes
 from src.services.delivery_pricing_service import receipt_total
+from src.services.note_provenance import expose_note_source, source_notes
 
 
 class DeliveryHistoryService:
@@ -75,13 +76,14 @@ class DeliveryHistoryService:
                 "ton_sau": movement.ton_sau if movement else None,
             })
         results = []
+        provenance = source_notes(db, 'phieu_nhan_nguyen_lieu', [header.ma_phieu_nhan for header, _, _ in headers])
         for header, supplier, actor in headers:
             items = lines[header.ma_phieu_nhan]
             totals = defaultdict(lambda: Decimal("0"))
             for line in items:
                 totals[line["don_vi"]] += line["so_luong_nhap_kho"]
             delivered = any(line["so_luong_giao"] > 0 for line in items)
-            results.append({
+            results.append(expose_note_source({
                 **{column.name: getattr(header, column.name) for column in DeliveryReceipt.__table__.columns
                    if column.name not in ("request_id", "request_payload")},
                 "ten_ncc": supplier, "ten_nguoi_xac_nhan": actor,
@@ -91,7 +93,7 @@ class DeliveryHistoryService:
                 "trang_thai_giao_hang": "DA_CHOT" if header.hoan_tat else "CON_GIAO_TIEP",
                 "dung_han": header.ngay_giao_thuc_te <= header.ngay_du_kien_giao if delivered else None,
                 "chi_tiet": items,
-            })
+            }, provenance.get(header.ma_phieu_nhan, ())))
         return results
 
     @classmethod
@@ -111,24 +113,25 @@ class DeliveryHistoryService:
                       "Mã nguyên liệu", "Nguyên liệu", "Đơn vị nhận", "Số đặt", "Số giao", "Chấp nhận nhập kho",
                       "Đạt chất lượng", "Không đạt", "Đơn vị tồn kho", "Tồn trước", "Tồn sau",
                       "Lý do", "Ghi chú", "Mã người xác nhận", "Người xác nhận", "Giao dịch kho",
-                      "Đơn giá mua (VND)", "Đơn vị đơn giá", "Thành tiền (VND)", "Tổng giá trị nhập (VND)", "ID phiếu nhận (UUID)"])
+                      "Đơn giá mua (VND)", "Đơn vị đơn giá", "Thành tiền (VND)", "Tổng giá trị nhập (VND)", "ID phiếu nhận (UUID)", "Nguồn dữ liệu", "Tham chiếu nguồn"])
         for receipt in cls.read(db, **filters):
             for line in receipt["chi_tiet"]:
                 append_text_safe(sheet, [receipt["ma_phieu_nhap"],
-                    "Quá khứ - không cộng kho" if receipt["nguon"] == "LICH_SU" else "Nhận kho thực tế",
+                    "Quá khứ - không cộng kho" if receipt["nguon"] == "LICH_SU" else "Nhập kho",
                     receipt["ma_don_mua"] or receipt["ma_don_cu"], receipt["lan_giao_cu"], receipt["ma_ncc"], receipt["ten_ncc"],
                     receipt["ngay_dat_hang"].isoformat(), receipt["ngay_du_kien_giao"].isoformat(), receipt["ngay_giao_thuc_te"].isoformat(),
                     "Đã chốt" if receipt["hoan_tat"] else "Còn giao tiếp",
                     "Chưa có hàng giao" if receipt["dung_han"] is None else "Đúng hạn" if receipt["dung_han"] else "Trễ hạn",
                     line["ma_nguyen_lieu"], line["ten_nguyen_lieu"], line["don_vi"], line["so_luong_dat"], line["so_luong_giao"],
                     line["so_luong_nhap_kho"], line["so_luong_dat_chat_luong"], line["so_luong_khong_dat"],
-                    line["don_vi_ton_kho"], line["ton_truoc"], line["ton_sau"], line["ly_do"], receipt["ghi_chu"],
+                    line["don_vi_ton_kho"], line["ton_truoc"], line["ton_sau"], line["ly_do"], receipt["ghi_chu"] or "—",
                     receipt["nguoi_xac_nhan"], receipt["ten_nguoi_xac_nhan"], line["ma_giao_dich_kho"],
                     str(line["don_gia_mua"]) if line["don_gia_mua"] is not None else "Chưa có giá",
                     f"VND/{line['don_vi_don_gia']}" if line["don_vi_don_gia"] else "Chưa có giá",
                     str(line["thanh_tien"]) if line["thanh_tien"] is not None else "Chưa có giá",
                     str(receipt["tong_gia_tri_nhap"]) if receipt["tong_gia_tri_nhap"] is not None else "Chưa có giá",
-                    receipt["ma_phieu_nhan"]])
+                    receipt["ma_phieu_nhan"], "Dữ liệu mô phỏng" if receipt.get('du_lieu_mo_phong') else "—",
+                    ', '.join(receipt.get('tham_chieu_nguon', [])) or "—"])
         sheet.freeze_panes = "A2"
         sheet.auto_filter.ref = sheet.dimensions
         for cell in sheet[1]:

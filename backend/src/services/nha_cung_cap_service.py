@@ -4,6 +4,8 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy import select
+from src.models.nha_cung_cap_model import NhaCungCap
 
 from src.repositories.nha_cung_cap_repository import NhaCungCapRepository
 
@@ -36,7 +38,24 @@ class NhaCungCapService:
             raise HTTPException(404, "Không tìm thấy nhà cung cấp.")
         return supplier
 
+    def detail_response(self,db,code):
+        from src.services.supplier_status_history import status_history
+        supplier=self.detail(db,code)
+        history=status_history(db,code)
+        return {**{c.name:getattr(supplier,c.name) for c in supplier.__table__.columns},
+            'lich_su_trang_thai':history,
+            'lan_ngung_gan_nhat':next((r for r in history if r['trang_thai_moi']=='NGUNG_HOAT_DONG'),None)}
+
+    @staticmethod
+    def check_tax_number(db,tax_number,code=None):
+        if tax_number:
+            query=select(NhaCungCap.ma_ncc).where(NhaCungCap.ma_so_thue==tax_number)
+            if code:query=query.where(NhaCungCap.ma_ncc!=code)
+            if db.scalar(query) is not None:
+                raise HTTPException(409,'Mã số thuế đã được sử dụng bởi nhà cung cấp khác.')
+
     def create_in_transaction(self, db, payload):
+        self.check_tax_number(db,payload.ma_so_thue)
         return self.repository.add(db, {
             **payload.model_dump(), "diem_dieu_kien_thuong_mai": None
         })
@@ -51,7 +70,8 @@ class NhaCungCapService:
             supplier = self.repository.get(db, code, lock=True)
             if supplier is None:
                 raise HTTPException(404, "Không tìm thấy nhà cung cấp.")
-            self.repository.update(db, supplier, payload.model_dump())
+            self.check_tax_number(db,payload.ma_so_thue,code)
+            self.repository.update(db, supplier, payload.model_dump(exclude_unset=True))
         return supplier
 
     def update_status(self, db, code, payload, actor=None):
@@ -59,7 +79,11 @@ class NhaCungCapService:
             supplier = self.repository.get(db, code, lock=True)
             if supplier is None:
                 raise HTTPException(404, "Không tìm thấy nhà cung cấp.")
-            record_status_change(db, supplier, payload, actor, "DOI_TRANG_THAI_NHA_CUNG_CAP", code)
+            if payload.trang_thai_hien_tai and supplier.trang_thai!=payload.trang_thai_hien_tai:
+                raise HTTPException(409,'Trạng thái nhà cung cấp đã thay đổi; vui lòng tải lại.')
+            if supplier.trang_thai==payload.trang_thai:
+                raise HTTPException(409,'Nhà cung cấp đã ở trạng thái yêu cầu; vui lòng tải lại.')
+            record_status_change(db, supplier, payload, actor, "DOI_TRANG_THAI_NHA_CUNG_CAP", code,allow_no_reason=True)
             self.repository.update(db, supplier, {"trang_thai": payload.trang_thai})
         return supplier
 
@@ -162,6 +186,8 @@ class NhaCungCapService:
             db.commit()
         except IntegrityError as exc:
             db.rollback()
+            if getattr(getattr(exc.orig,'diag',None),'constraint_name',None)=='uq_nha_cung_cap_ma_so_thue':
+                raise HTTPException(409,'Mã số thuế đã được sử dụng bởi nhà cung cấp khác.') from exc
             raise HTTPException(
                 422, "Dữ liệu nhà cung cấp vi phạm ràng buộc cơ sở dữ liệu."
             ) from exc

@@ -60,7 +60,7 @@ const statusNames: Record<string, string> = {
   DANG_SU_DUNG: "Đang sử dụng",
   NGUNG_SU_DUNG: "Ngưng sử dụng",
   DANG_HOAT_DONG: "Đang hoạt động",
-  NGUNG_HOAT_DONG: "Ngưng hoạt động",
+  NGUNG_HOAT_DONG: "Ngừng hoạt động",
   CAN_NHAP: "Cần nhập",
   BINH_THUONG: "Bình thường",
 };
@@ -105,7 +105,7 @@ export function ErrorState({
 }) {
   return (
     <div className="pm-error" role="alert">
-      <span>{message}</span>
+        <span style={{ whiteSpace: "pre-line" }}>{message}</span>
       {retry && (
         <button className="pm-btn" onClick={retry}>
           Thử lại
@@ -274,6 +274,7 @@ export function ConfirmDialog({
   onConfirm,
   busy,
   confirmLabel = "Xác nhận",
+  confirmDisabled = false,
 }: {
   open: boolean;
   title: string;
@@ -282,6 +283,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   busy: boolean;
   confirmLabel?: string;
+  confirmDisabled?: boolean;
 }) {
   return (
     <FormDrawer
@@ -297,7 +299,7 @@ export function ConfirmDialog({
           </button>
           <button
             className="pm-btn primary"
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             onClick={onConfirm}
           >
             {busy ? "Đang xử lý…" : confirmLabel}

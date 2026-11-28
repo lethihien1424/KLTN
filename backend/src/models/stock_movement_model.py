@@ -32,10 +32,13 @@ class StockReservation(Base):
     ma_nguyen_lieu = Column(String(20), ForeignKey("nguyen_lieu.ma_nguyen_lieu"), primary_key=True)
     ma_cong_thuc = Column(String(20), nullable=False)
     so_luong_ke_hoach = Column(Numeric(14, 2), nullable=False)
+    # Null identifies legacy rows whose original full reservation is the snapshot.
+    so_luong_can = Column(Numeric(14, 2), nullable=True)
     so_luong_giu = Column(Numeric(14, 2), nullable=False)
     so_luong_xuat = Column(Numeric(14, 2), nullable=False, default=0)
     da_huy = Column(String(1), nullable=False, default="N")
-    __table_args__ = (CheckConstraint("so_luong_giu >= 0 AND so_luong_xuat >= 0 AND so_luong_xuat <= so_luong_giu"),)
+    __table_args__ = (CheckConstraint("so_luong_giu >= 0 AND so_luong_xuat >= 0 AND so_luong_xuat <= so_luong_giu"),
+        CheckConstraint("so_luong_can IS NULL OR so_luong_can >= so_luong_giu", name="ck_giu_khong_vuot_nhu_cau"))
 
 
 class StockOperation(Base):

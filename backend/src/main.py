@@ -18,6 +18,7 @@ from src.core.database import Base, engine, get_db
 import src.models  # Registers all models in Base.metadata
 from src.models.ly_do_model import LyDo, LyDoChucNang
 from src.routes.api_router import api_router
+from src.services.note_presentation import BusinessPresentationMiddleware
 
 
 logger = logging.getLogger("uvicorn.error")
@@ -42,6 +43,7 @@ app.add_middleware(
 
 
 app.add_exception_handler(Exception, global_exception_handler)
+app.add_middleware(BusinessPresentationMiddleware)
 
 
 @app.on_event("startup")

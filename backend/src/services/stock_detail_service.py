@@ -9,12 +9,11 @@ from src.models.chi_tiet_don_mua import ChiTietDonMua
 from src.models.don_mua_nguyen_lieu import DonMuaNguyenLieu
 from src.models.nha_cung_cap_model import NhaCungCap
 from src.services.ton_kho_service import TonKhoService
+from src.services.note_provenance import expose_note_source, source_notes
 
 
 def stock_status(row):
-    if row["ton_kho_kha_dung"] < 0:
-        return "TON_AM"
-    return "CAN_NHAP" if row["ton_kho_kha_dung"] < row["ton_kho_an_toan"] else "BINH_THUONG"
+    return "CON_TON" if row["ton_kho_kha_dung"] > 0 else "HET_TON"
 
 
 def filtered_stocks(db, search="", muc_ton="", ngay_ghi_nhan=None):
@@ -38,17 +37,28 @@ def stock_detail(db, code):
                         .join(NhaCungCap, DonMuaNguyenLieu.ma_ncc == NhaCungCap.ma_ncc)
                         .where(ChiTietDonMua.ma_nguyen_lieu == code)
                         .order_by(DonMuaNguyenLieu.ngay_dat_hang.desc())).all()
-    holds = list(db.scalars(select(StockReservation).where(StockReservation.ma_nguyen_lieu == code)))
+    hold_details = db.execute(select(StockReservation, KeHoachSanXuat, SanPham.ten_san_pham)
+        .join(KeHoachSanXuat, StockReservation.ma_ke_hoach == KeHoachSanXuat.ma_ke_hoach)
+        .join(SanPham, KeHoachSanXuat.ma_san_pham == SanPham.ma_san_pham)
+        .where(StockReservation.ma_nguyen_lieu == code).order_by(KeHoachSanXuat.ma_ke_hoach)).all()
+    holds = [row for row, _, _ in hold_details]
     sourced = sum((row.so_luong_giu - row.so_luong_xuat for row in holds if row.da_huy != "Y"), Decimal("0"))
+    provenance = source_notes(db, 'giao_dich_ton_kho', [row.id for row, _ in movements])
     return {
         "ton_kho": stock,
         "ngay_cap_nhat_gan_nhat": movements[0][0].thoi_gian if movements else stock["ngay_ghi_nhan"],
         "hang_dang_ve": stock["hang_dang_ve"],
         "da_giu_chua_co_nguon": stock["so_luong_book"] - sourced,
-        "giu_theo_ke_hoach": [{key: getattr(row, key) for key in (
-            "ma_ke_hoach", "ma_cong_thuc", "so_luong_giu", "so_luong_xuat", "da_huy")} for row in holds],
-        "giao_dich": [{**{col.name: getattr(row, col.name) for col in StockMovement.__table__.columns},
-                       "ten_nguoi_thuc_hien": name} for row, name in movements],
+        "giu_theo_ke_hoach": [{**{key: getattr(row, key) for key in (
+            "ma_ke_hoach", "ma_cong_thuc", "so_luong_giu", "so_luong_xuat", "da_huy")},
+            "ma_san_pham": plan.ma_san_pham, "ten_san_pham": name, "so_luong_san_xuat": plan.so_luong,
+            "ma_don_hang": plan.ma_don_hang, "ma_lich_su_du_bao": plan.ma_lich_su_du_bao,
+            "so_luong_can": row.so_luong_can if row.so_luong_can is not None else row.so_luong_giu,
+            "so_luong_con_thieu": max(Decimal("0"), (row.so_luong_can if row.so_luong_can is not None else row.so_luong_giu)
+                - (row.so_luong_xuat if row.da_huy == "Y" else row.so_luong_giu))}
+            for row, plan, name in hold_details],
+        "giao_dich": [expose_note_source({**{col.name: getattr(row, col.name) for col in StockMovement.__table__.columns},
+                       "ten_nguoi_thuc_hien": name}, provenance.get(row.id, ())) for row, name in movements],
         "don_mua": [{"ma_don_mua": order.ma_don_mua, "ten_ncc": supplier,
                      "so_luong_mua": line.so_luong_mua * purchase_scale, "so_luong_thuc_nhan": line.so_luong_thuc_nhan * purchase_scale,
                      "con_cho_giao": max(line.so_luong_mua - line.so_luong_thuc_nhan, Decimal("0")) * purchase_scale if order.trang_thai == "DA_DUYET" else Decimal("0"),
@@ -58,15 +68,5 @@ def stock_detail(db, code):
 
 
 def production_plans(db):
-    stocks = {row["ma_nguyen_lieu"]: row for row in filtered_stocks(db)}
-    holds = {}
-    for row in db.scalars(select(StockReservation)):
-        holds.setdefault(row.ma_ke_hoach, []).append({
-            **{key: getattr(row, key) for key in ("ma_nguyen_lieu", "ma_cong_thuc", "so_luong_giu", "so_luong_xuat", "da_huy")},
-            "ten_nguyen_lieu": stocks.get(row.ma_nguyen_lieu, {}).get("ten_nguyen_lieu", row.ma_nguyen_lieu),
-            "don_vi_do_luong": stocks.get(row.ma_nguyen_lieu, {}).get("don_vi_do_luong", ""),
-        })
-    return [{"ma_ke_hoach": plan.ma_ke_hoach, "ten_san_pham": name, "so_luong": plan.so_luong,
-             "trang_thai": plan.trang_thai_san_xuat, "chi_tiet": holds.get(plan.ma_ke_hoach, [])}
-            for plan, name in db.execute(select(KeHoachSanXuat, SanPham.ten_san_pham).join(SanPham)
-                                         .order_by(KeHoachSanXuat.ma_ke_hoach))]
+    from src.services.production_plan_service import ProductionPlanService
+    return ProductionPlanService().list(db)

@@ -2,21 +2,24 @@ import type { ReasonSelection } from "./reasonService";
 import { api, jsonBody, queryString } from "./apiClient";
 import type { Supplier, Mapping, Performance } from "./purchaseTypes";
 export const listSuppliers = () => api<Supplier[]>("/nha-cung-cap");
-export const saveSupplier = (ten_ncc: string, id?: string) =>
+export type SupplierInput = {
+  ten_ncc: string; ma_so_thue: string | null; nguoi_lien_he: string | null; so_dien_thoai: string | null;
+  email: string | null; dia_chi: string | null; ghi_chu: string | null;
+};
+export const saveSupplier = (data: SupplierInput, id?: string) =>
   api<Supplier>(
     id ? `/nha-cung-cap/${encodeURIComponent(id)}` : "/nha-cung-cap",
     {
       method: id ? "PUT" : "POST",
       body: jsonBody({
-        ten_ncc,
-        ...(id ? {} : { trang_thai: "DANG_HOAT_DONG" }),
+        ...data,
       }),
     },
   );
-export const changeSupplierStatus = (id: string, trang_thai: string, reason: ReasonSelection) =>
+export const changeSupplierStatus = (id: string, trang_thai: string, reason?: ReasonSelection, currentStatus?: string) =>
   api<Supplier>(`/nha-cung-cap/${encodeURIComponent(id)}/trang-thai`, {
     method: "PATCH",
-    body: jsonBody({ trang_thai, ...reason }),
+    body: jsonBody({ trang_thai, ...reason, ...(currentStatus ? { trang_thai_hien_tai: currentStatus } : {}) }),
   });
 export type SupplierScoreCriterion = {
   key: string; ten: string; trong_so: string; trong_so_ap_dung: string | null;

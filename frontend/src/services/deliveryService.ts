@@ -11,6 +11,7 @@ export function formatDeliveryMoney(value: string | null | undefined): string {
 }
 
 export type DeliveryRow = { ma_phieu_nhan: string; ma_phieu_nhap?: string; chi_tiet_id: string; ma_don_mua: string | null; ma_don_cu: string | null;
+  du_lieu_mo_phong?: boolean; tham_chieu_nguon?: string[];
   nguon: string; ngay_du_kien_giao: string; ngay_giao_thuc_te: string; so_luong_dat: string; so_luong_giao: string;
   so_luong_dat_chat_luong: string | null; so_luong_khong_dat: string | null; so_luong_nhap_kho: string; ma_nguyen_lieu: string;
   ten_nguyen_lieu: string; don_vi: string; nguoi_xac_nhan: string; ten_nguoi_xac_nhan: string; dung_han: boolean; hoan_tat: boolean; ly_do: string | null; ghi_chu: string | null } & DeliveryPrice;
@@ -38,6 +39,7 @@ export type ReceiptLine = DeliveryPrice & {
   ma_giao_dich_kho: string | null; ly_do: string | null;
 };
 export type DeliveryReceipt = {
+  du_lieu_mo_phong?: boolean; tham_chieu_nguon?: string[];
   ma_phieu_nhap?: string;
   ma_phieu_nhan: string; ma_don_mua: string | null; ma_don_cu: string | null; lan_giao_cu: string | null;
   ma_ncc: string; ten_ncc: string; nguon: string; ngay_dat_hang: string;

@@ -20,5 +20,11 @@ class DeXuatController:
     def reject(self, db, code, payload, current_user):
         return self.service.reject(db, code, payload, current_user)
 
+    def resubmit_rejected(self, db, code, payload, current_user):
+        return self.service.resubmit_rejected(db, code, payload, current_user)
+
+    def adjust_approved(self, db, code, payload, current_user):
+        return self.service.adjust_approved(db, code, payload, current_user)
+
     def generate_orders(self, db, code, payload, current_user):
         return self.service.generate_orders(db, code, payload, current_user)

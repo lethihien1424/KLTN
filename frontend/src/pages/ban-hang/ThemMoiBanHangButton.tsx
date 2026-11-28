@@ -551,7 +551,7 @@ export function SalesOrderModal({
 
       ngay_giao_hang:
 
-        status === "DA_GIAO_HANG" ? deliveryDate : null,
+        deliveryDate || null,
 
       so_luong: Number(quantity),
 
@@ -1177,11 +1177,6 @@ export function SalesOrderModal({
 
 
 
-                    if (next === "CHO_GIAO_HANG") {
-
-                      setDeliveryDate("");
-
-                    }
 
                   }}
 
@@ -1197,11 +1192,14 @@ export function SalesOrderModal({
 
 
 
-              {status === "DA_GIAO_HANG" && (
+              {(
 
                 <label className="bh-field">
 
-                  <span>Ngày giao thực tế <i aria-hidden="true">*</i></span>
+                  <span>
+                    {status === "DA_GIAO_HANG" ? "Ngày giao thực tế" : "Ngày giao dự kiến"}
+                    {status === "DA_GIAO_HANG" && <i aria-hidden="true">*</i>}
+                  </span>
 
                   <input
 
@@ -1209,7 +1207,7 @@ export function SalesOrderModal({
 
                     min={orderDate || undefined}
 
-                    required={!readOnly}
+                    required={!readOnly && status === "DA_GIAO_HANG"}
 
                     value={deliveryDate}
 

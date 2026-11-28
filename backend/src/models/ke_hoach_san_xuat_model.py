@@ -6,9 +6,9 @@ from sqlalchemy import (
     FetchedValue,
     ForeignKey,
     Integer,
-    Numeric,
     String,
     UniqueConstraint,
+    CheckConstraint,
 )
 
 from src.core.database import Base
@@ -25,10 +25,11 @@ class KeHoachSanXuat(Base):
 
     ma_don_hang = Column(
         String(50),
-        nullable=False,
+        nullable=True,
     )
 
     ngay_ban = Column(
+        "ngay_don_hang",
         Date,
         nullable=False,
     )
@@ -44,10 +45,7 @@ class KeHoachSanXuat(Base):
         nullable=False,
     )
 
-    gia_goc = Column(
-        Numeric(15, 2),
-        nullable=True,
-    )
+    ma_lich_su_du_bao = Column(String(20), ForeignKey("lich_su_du_bao.ma_lich_su_du_bao"), nullable=True)
 
     trang_thai_san_xuat = Column(
         String(30),
@@ -61,4 +59,6 @@ class KeHoachSanXuat(Base):
             "ma_don_hang",
             "ma_san_pham",
         ),
+        UniqueConstraint("ma_lich_su_du_bao", "ma_san_pham", name="uq_ke_hoach_du_bao_san_pham"),
+        CheckConstraint("(ma_lich_su_du_bao IS NULL AND ma_don_hang IS NOT NULL) OR (ma_lich_su_du_bao IS NOT NULL AND ma_don_hang IS NULL)", name="ck_ke_hoach_nguon"),
     )

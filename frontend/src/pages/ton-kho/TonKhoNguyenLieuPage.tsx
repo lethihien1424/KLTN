@@ -31,6 +31,7 @@ import {
 import type { Stock } from "../../services/purchaseTypes";
 import StockDetailDrawer from "./StockDetailDrawer";
 import StockProductionDrawer from "./StockProductionDrawer";
+import HistoricalIssuesDrawer from "./HistoricalIssuesDrawer";
 import { useStockExcelActions } from "./useStockExcelActions";
 import { applicableReasons } from "../../services/reasonService";
 import "./stock.css";
@@ -39,13 +40,12 @@ const blank = (): StockInput => ({
   ngay_ghi_nhan: today(),
   ton_kho_thuc_te: "0",
   so_luong_book: "0",
-  ton_kho_an_toan: "0",
-  ton_kho_toi_da: "0",
   trang_thai: "DANG_SU_DUNG",
   ly_do_id: "",
   ghi_chu: "",
 });
 export default function TonKhoNguyenLieuPage() {
+  const [historicalIssues, setHistoricalIssues] = useState(false);
   const { can } = useAuth();
   const resource = useResource(listStocks);
   const mutation = useMutation();
@@ -61,8 +61,7 @@ export default function TonKhoNguyenLieuPage() {
   const reasonsUnavailable = reasons.loading || Boolean(reasons.error) || !reasons.data?.length;
   const noReasonsMessage = "Chưa có lý do điều chỉnh tồn kho đang hoạt động. Vui lòng cấu hình tại Cấu hình → Quản lý lý do trước khi lưu.";
   const excel = useStockExcelActions({ search, muc_ton: status, ngay_ghi_nhan: date }, resource.refetch);
-  const low = (r: Stock) =>
-    number(r.ton_kho_kha_dung) < number(r.ton_kho_an_toan);
+  const empty = (r: Stock) => stockLevel(r) === "HET_TON";
   const rows = useMemo(
     () =>
       (resource.data ?? []).filter(
@@ -82,8 +81,6 @@ export default function TonKhoNguyenLieuPage() {
         ? {
             ton_kho_thuc_te: row.ton_kho_thuc_te,
             so_luong_book: row.so_luong_book,
-            ton_kho_an_toan: row.ton_kho_an_toan,
-            ton_kho_toi_da: row.ton_kho_toi_da,
             trang_thai: row.trang_thai,
             ly_do_id: "",
             ghi_chu: "",
@@ -104,8 +101,6 @@ export default function TonKhoNguyenLieuPage() {
       if (!selectedReason) throw new Error("Vui lòng chọn lý do điều chỉnh tồn kho");
       if (selectedReason.ten_ly_do.trim().toLocaleLowerCase("vi") === "khác" && !form.ghi_chu?.trim())
         throw new Error('Vui lòng nhập ghi chú khi chọn lý do "Khác".');
-      if (number(form.ton_kho_toi_da) < number(form.ton_kho_an_toan))
-        throw new Error("Tồn kho tối đa phải lớn hơn hoặc bằng tồn an toàn.");
       await saveStock({ ...form, ly_do_id: selectedReason.id }, editing);
       setOpen(false);
       resource.refetch();
@@ -116,7 +111,7 @@ export default function TonKhoNguyenLieuPage() {
         title="Tồn kho nguyên liệu"
         description="Theo dõi tồn kho và hàng đang về từ đơn mua đã duyệt còn chờ giao."
         actions={
-          <>{excel.buttons}{can("TON_KHO_CREATE") && (
+          <><button className="pm-btn" onClick={() => setHistoricalIssues(true)}>Phiếu xuất lịch sử</button>{excel.buttons}{can("TON_KHO_CREATE") && (
             <button className="pm-btn primary" onClick={() => edit()}>
               + Ghi nhận tồn kho
             </button>
@@ -129,29 +124,28 @@ export default function TonKhoNguyenLieuPage() {
           value={resource.data?.length ?? "—"}
         />
         <SummaryCard
-          label="Nguyên liệu cần bổ sung"
-          value={resource.data?.filter(low).length ?? "—"}
+          label="Nguyên liệu hết tồn"
+          value={resource.data?.filter(empty).length ?? "—"}
         />
         <SummaryCard
-          label="Nguyên liệu đủ tồn"
-          value={resource.data?.filter((r) => !low(r)).length ?? "—"}
+          label="Nguyên liệu còn tồn"
+          value={resource.data?.filter((r) => !empty(r)).length ?? "—"}
         />
       </div>
-      {resource.data?.some((r) => stockLevel(r) === "TON_AM") && <p className="stock-warning" role="alert">Có {resource.data.filter((r) => stockLevel(r) === "TON_AM").length} nguyên liệu có tồn khả dụng âm. Cần đối soát số đã giữ.</p>}
+      {resource.data?.some((r) => number(r.ton_kho_kha_dung) < 0) && <p className="stock-warning" role="alert">Có {resource.data.filter((r) => number(r.ton_kho_kha_dung) < 0).length} nguyên liệu có lượng có thể sử dụng âm. Cần đối soát số đã giữ.</p>}
       {excel.feedback}
       <Feedback error={open ? "" : mutation.error} success={mutation.success} />
       <section className="pm-panel">
         <div className="pm-toolbar">
           <SearchInput value={search} onChange={setSearch} />
           <FilterSelect
-            label="Mức tồn"
+            label="Tình trạng"
             value={status}
             onChange={setStatus}
             options={[
               { value: "", label: "Tất cả" },
-              { value: "CAN_NHAP", label: "Cần bổ sung" },
-              { value: "TON_AM", label: "Tồn khả dụng âm" },
-              { value: "BINH_THUONG", label: "Bình thường" },
+              { value: "CON_TON", label: "Còn tồn" },
+              { value: "HET_TON", label: "Hết tồn" },
             ]}
           />
           <Field label="Ngày bản ghi mới nhất">
@@ -188,13 +182,11 @@ export default function TonKhoNguyenLieuPage() {
               ...(
                 [
                   "ton_kho_thuc_te",
-                  "hang_dang_ve",
                   "ton_kho_kha_dung",
-                  "ton_kho_an_toan",
                 ] as const
               ).map((key, i) => ({
                 key,
-                label: ["Tồn thực tế", "Hàng đang về", "Tồn khả dụng", "Mức an toàn"][
+                label: ["Tồn hiện tại", "Có thể sử dụng"][
                   i
                 ],
                 numeric: true,
@@ -204,7 +196,7 @@ export default function TonKhoNguyenLieuPage() {
                 key: "status",
                 label: "Tình trạng",
                 render: (r) => (
-                  <span className={stockLevel(r) === "TON_AM" ? "stock-negative" : `pm-badge ${low(r) ? "warning" : "success"}`}>{stockLevelLabel(r)}</span>
+                  <span className={`pm-badge ${empty(r) ? "warning" : "success"}`}>{stockLevelLabel(r)}</span>
                 ),
               },
               {
@@ -282,18 +274,14 @@ export default function TonKhoNguyenLieuPage() {
               [
                 "ton_kho_thuc_te",
                 "so_luong_book",
-                "ton_kho_an_toan",
-                "ton_kho_toi_da",
               ] as const
             ).map((key, i) => (
               <Field
                 key={key}
                 label={
                   [
-                    "Tồn thực tế",
+                    "Tồn hiện tại",
                     "Đã giữ (theo kế hoạch)",
-                    "Tồn an toàn",
-                    "Tồn tối đa",
                   ][i]
                 }
               >
@@ -332,6 +320,7 @@ export default function TonKhoNguyenLieuPage() {
         </form>
       </FormDrawer>
       {excel.dialogs}
+      {historicalIssues && <HistoricalIssuesDrawer onClose={() => setHistoricalIssues(false)} />}
       {detailCode && <StockDetailDrawer code={detailCode} onClose={() => setDetailCode("")} />}
       {production && <StockProductionDrawer onClose={() => setProduction(false)} onChanged={resource.refetch} />}
     </div>

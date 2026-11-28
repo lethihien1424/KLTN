@@ -251,8 +251,8 @@ function DashboardMuaHangContent() {
               value={data.overview.nguyen_lieu.tong_so}
             />
             <SummaryCard
-              label="Dưới tồn an toàn"
-              value={data.overview.nguyen_lieu.duoi_ton_an_toan}
+              label="Nguyên liệu hết tồn"
+              value={data.overview.nguyen_lieu.het_ton}
             />
             <SummaryCard
               label="Đề xuất chờ duyệt"
@@ -326,7 +326,7 @@ function DashboardMuaHangContent() {
             </section>
           </div>
           <section className="pm-panel">
-            <h2>Cảnh báo tồn kho</h2>
+            <h2>Nguyên liệu hết tồn</h2>
             <DataTable
               rows={data.alerts}
               rowKey={(r) => r.ma_nguyen_lieu}
@@ -351,18 +351,6 @@ function DashboardMuaHangContent() {
                   label: "Khả dụng",
                   numeric: true,
                   render: (r) => formatNumber(r.ton_kho_kha_dung),
-                },
-                {
-                  key: "safety",
-                  label: "An toàn",
-                  numeric: true,
-                  render: (r) => formatNumber(r.ton_kho_an_toan),
-                },
-                {
-                  key: "short",
-                  label: "Thiếu so với an toàn",
-                  numeric: true,
-                  render: (r) => formatNumber(r.so_luong_thieu_an_toan),
                 },
                 {
                   key: "date",

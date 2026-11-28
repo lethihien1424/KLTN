@@ -17,8 +17,12 @@ import {
 import { api, queryString } from "../../services/apiClient";
 import type { Suggestions, Suggestion } from "../../services/purchaseTypes";
 import SupplyConfirmationDrawer from "./SupplyConfirmationDrawer";
+import SupplyConfirmationAction from "./SupplyConfirmationAction";
+import SupplyConfirmationNotice from "./SupplyConfirmationNotice";
 import { CalculatorOutlined } from "@ant-design/icons";
 import SupplierSuggestionExplanationDialog, { SupplierRankingDialog } from "./SupplierSuggestionExplanation";
+
+import { SUPPLY_CONFIRMATION_REQUIRED, withSavedConfirmation } from "../../services/supplyStatus";
 
 const statusNames = { DA_XAC_NHAN_DU: "Đã xác nhận đủ", DA_XAC_NHAN_KHONG_DU: "Đã xác nhận không đủ", CHUA_XAC_NHAN: "Chưa xác nhận" };
 export default function GoiYNhaCungCapPage({
@@ -228,19 +232,21 @@ export default function GoiYNhaCungCapPage({
                 {
                   key: "capacity",
                   label: "Khả năng cung ứng",
-                  render: (r) => (
+                  render: (r) => (<>
                     <span
                       className={`pm-badge ${statusOf(r) === "DA_XAC_NHAN_DU" ? "success" : "warning"}`}
                     >
                       {statusNames[statusOf(r)]}
                     </span>
-                  ),
+                    {statusOf(r) === "CHUA_XAC_NHAN" && <div className="pm-small">{SUPPLY_CONFIRMATION_REQUIRED}</div>}
+                  </>),
                 },
                 {
                   key: "select",
                   label: "Lựa chọn",
                   render: (r) => <>
-                    {can("goi_y_nha_cung_cap:XAC_NHAN") && <button className="pm-btn" onClick={() => setConfirming(r)}>Xác nhận cung ứng</button>}
+                    {(can("goi_y_nha_cung_cap:XAC_NHAN") || r.xac_nhan) && <SupplyConfirmationAction material={resource.data!.ten_nguyen_lieu} supplier={r} qty={criteria.qty} forecast={forecast}
+                      canConfirm={can("goi_y_nha_cung_cap:XAC_NHAN")} onOpen={() => setConfirming(r)} />}
                     {can("DE_XUAT_NHAP_HANG_CREATE") && (
                       <button
                         className={`pm-btn ${selected === r.ma_ncc ? "primary" : ""}`}
@@ -257,7 +263,7 @@ export default function GoiYNhaCungCapPage({
             <p className="pm-small">
               {resource.data.chinh_sach_xep_hang?.cong_thuc}
               {" "}{resource.data.chinh_sach_xep_hang?.sap_xep}
-              Chỉ tiêu khai báo và tồn NCC không được dùng làm bằng chứng. Chưa xác nhận không phải cam kết giao hàng.
+              Giá và thời gian giao hiển thị từ cấu hình cung ứng, chưa phải báo giá hoặc lịch giao đã xác nhận. Xác nhận số lượng được ghi nhận từ liên hệ hoặc chứng từ của NCC tại nút Xác nhận cung ứng. Tồn NCC khai báo không được dùng làm bằng chứng.
             </p>
             {can("DE_XUAT_NHAP_HANG_CREATE") && (
               <div className="pm-actions">
@@ -278,15 +284,20 @@ export default function GoiYNhaCungCapPage({
                   Tạo đề xuất nhập hàng →
                 </button>
                 {supplier && <span>Đã chọn: {supplier.ten_ncc}</span>}
-                {supplier && statusOf(supplier) === "CHUA_XAC_NHAN" && <p className="pm-small">NCC đang chọn chưa có xác nhận cung ứng hợp lệ; đây chưa phải cam kết giao hàng.</p>}
+                {supplier && statusOf(supplier) === "CHUA_XAC_NHAN" && <p className="pm-small"><SupplyConfirmationNotice material={resource.data.ten_nguyen_lieu} supplier={supplier.ten_ncc} reason="Chưa có xác nhận cung ứng hợp lệ; đây chưa phải cam kết giao hàng." /></p>}
               </div>
             )}
           </section>
         </>
       )}
-      {confirming && criteria && can("goi_y_nha_cung_cap:XAC_NHAN") && <SupplyConfirmationDrawer
-        supplier={confirming} material={criteria.material} qty={criteria.qty} forecast={forecast}
-        onClose={() => { setConfirming(null); resource.refetch(); }} onSaved={() => { setConfirming(null); setSelected(""); resource.refetch(); }} />}
+      {confirming && criteria && <SupplyConfirmationDrawer
+        key={`${confirming.ma_nguyen_lieu_ncc}/${forecast}/${criteria.qty}`}
+        supplier={confirming} material={resource.data?.ten_nguyen_lieu ?? "Nguyên liệu đang chọn"} qty={criteria.qty} forecast={forecast}
+        onClose={() => { setConfirming(null); resource.refetch(); }} onSaved={evidence => {
+          resource.setData(current => current ? { ...current, nha_cung_cap: current.nha_cung_cap.map(supplier =>
+            supplier.ma_nguyen_lieu_ncc === confirming.ma_nguyen_lieu_ncc ? withSavedConfirmation(supplier, evidence, criteria.qty) : supplier) } : current);
+          setConfirming(null); setClock(Date.now()); resource.refetch();
+        }} />}
       {rankingOpen && resource.data && <SupplierRankingDialog report={resource.data} onClose={() => setRankingOpen(false)} />}
       {explaining && criteria && <SupplierSuggestionExplanationDialog key={`${explaining}/${criteria.material}/${criteria.qty}/${forecast}`} mappingId={explaining} material={criteria.material} qty={criteria.qty} forecast={forecast} onClose={() => setExplaining("")} onChanged={resource.refetch} />}
     </>

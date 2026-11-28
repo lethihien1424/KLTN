@@ -5,6 +5,11 @@ export type ProductStatus =
   | "DANG_KINH_DOANH"
   | "NGUNG_BAN";
 
+export const productStatusLabels: Record<ProductStatus, string> = {
+  DANG_KINH_DOANH: "Đang kinh doanh",
+  NGUNG_BAN: "Ngưng kinh doanh",
+};
+
 export type Product = {
   ma_san_pham: string;
   ten_san_pham: string;

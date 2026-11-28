@@ -22,6 +22,13 @@ class NhaCungCap(Base):
         nullable=False,
     )
 
+    ma_so_thue = Column(String(13), nullable=True)
+    nguoi_lien_he = Column(String(150), nullable=True)
+    so_dien_thoai = Column(String(30), nullable=True)
+    email = Column(String(254), nullable=True)
+    dia_chi = Column(String(500), nullable=True)
+    ghi_chu = Column(String(2000), nullable=True)
+
     trang_thai = Column(
         String(30),
         nullable=False,

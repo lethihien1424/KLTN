@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from src.models.nhat_ky_hoat_dong_model import NhatKyHoatDong
 
 TABLES = {
+    'ke_hoach_san_xuat': ('Nguyên liệu', 'Kế hoạch sản xuất'),
     'xac_nhan_cung_ung': ('Nhà cung cấp', 'Xác nhận cung ứng'),
     'nguyen_lieu': ('Nguyên liệu', 'Nguyên liệu'),
     'cong_thuc': ('Nguyên liệu', 'Công thức / BOM'),
@@ -87,7 +88,7 @@ def record_after(db, flush_context):
     for obj, before, deleted in db.info.pop('audit_pending', []):
         state = inspect(obj)
         table = state.mapper.local_table
-        after = {} if deleted else {col.key: getattr(obj, col.key) for col in table.columns}
+        after = {} if deleted else {col.key: getattr(obj, state.mapper.get_property_by_column(col).key) for col in table.columns}
         old = before or {}
         keys = sorted(k for k in set(old) | set(after) if safe_key(k)
                       and k not in ('updated_at', 'thoi_gian_cap_nhat') and old.get(k) != after.get(k))

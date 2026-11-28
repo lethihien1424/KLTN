@@ -86,6 +86,8 @@ class DonMuaNhanHangRequest(BaseModel):
 
 
 class DonMuaResponse(BaseModel):
+    du_lieu_mo_phong: bool = False
+    tham_chieu_nguon: list[str] = Field(default_factory=list)
     ma_don_mua: str
     ma_ncc: str
     ten_ncc: str

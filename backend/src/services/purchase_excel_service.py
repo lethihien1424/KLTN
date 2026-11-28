@@ -242,7 +242,7 @@ class PurchaseExcelService:
         search = (filters.pop("search", None) or "").lower()
         orders = self.orders.list(db, **{k: v for k, v in filters.items() if v not in (None, "")})
         book = Workbook(); book.remove(book.active)
-        sheet = self.sheet(book, "DonMua", EXPORT_COLUMNS)
+        sheet = self.sheet(book, "DonMua", EXPORT_COLUMNS + ["Nguồn dữ liệu"])
         for order in orders:
             if search not in f'{order["ma_don_mua"]} {order["ten_ncc"]} {order["ma_de_xuat"] or ""}'.lower():
                 continue
@@ -254,6 +254,7 @@ class PurchaseExcelService:
                     detail.so_luong_mua, detail.so_luong_thuc_nhan, detail.don_gia_vnd_kg,
                     line_total(detail.so_luong_mua, detail.don_gia_vnd_kg), order["tong_tien"], order["trang_thai"],
                     order["nguoi_tao"], "EXCEL_TRUC_TIEP" if metadata else "DE_XUAT" if order["ma_de_xuat"] else "TRUC_TIEP",
-                    metadata.ma_tham_chieu if metadata else "", metadata.ghi_chu if metadata else ""])
+                    metadata.ma_tham_chieu if metadata else "", metadata.ghi_chu if metadata else "",
+                    "Dữ liệu mô phỏng" if order.get('du_lieu_mo_phong') else "—"])
         sheet.auto_filter.ref = sheet.dimensions
         return workbook_bytes(book), f"Danh_sach_don_mua_nguyen_lieu_{today():%Y%m%d}.xlsx"

@@ -966,7 +966,9 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import {
@@ -1071,6 +1073,11 @@ const PermissionContext =
 export function useDashboardPermissions() {
   return useContext(PermissionContext);
 }
+
+const SIDEBAR_WIDTH_KEY = "milano.dashboard.sidebarWidth";
+const SIDEBAR_MIN_WIDTH = 72;
+const SIDEBAR_MAX_WIDTH = 320;
+const SIDEBAR_DEFAULT_WIDTH = 240;
 const FEATURES = [
   ["quan-ly-tai-khoan", "Quản lý tài khoản", "tai_khoan"],
   ["phan-quyen", "Phân quyền", "phan_quyen"],
@@ -1179,6 +1186,12 @@ export default function DashboardBase({
   const [localActiveMenu, setActiveMenu] =
     useState("tong-quan");
   const activeMenu = workspace?.path ?? localActiveMenu;
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = Number(window.localStorage.getItem(SIDEBAR_WIDTH_KEY));
+    return Number.isFinite(saved) && saved >= SIDEBAR_MIN_WIDTH && saved <= SIDEBAR_MAX_WIDTH
+      ? saved
+      : SIDEBAR_DEFAULT_WIDTH;
+  });
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState("");
   const [forecastVisited, setForecastVisited] =
@@ -1188,6 +1201,8 @@ export default function DashboardBase({
   const [logoutError, setLogoutError] =
     useState("");
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [sidebarResizing, setSidebarResizing] = useState(false);
+  const sidebarResizeStart = useRef<{ x: number; width: number } | null>(null);
   const ownerKey = JSON.stringify([
     user.ma_nguoi_dung,
     user.vai_tro,
@@ -1206,6 +1221,29 @@ export default function DashboardBase({
     setSearch("");
     setForecastVisited(false);
   }, [ownerKey]);
+  useEffect(() => {
+    window.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth));
+  }, [sidebarWidth]);
+  useEffect(() => {
+    if (!sidebarResizing) return;
+    const onPointerMove = (event: PointerEvent) => {
+      if (!sidebarResizeStart.current) return;
+      const delta = event.clientX - sidebarResizeStart.current.x;
+      setSidebarWidth(Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, sidebarResizeStart.current.width + delta)));
+    };
+    const onPointerUp = () => {
+      sidebarResizeStart.current = null;
+      setSidebarResizing(false);
+    };
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, [sidebarResizing]);
   const selectedPermissions = useMemo(
     () =>
       new Set(
@@ -1565,6 +1603,8 @@ export default function DashboardBase({
           <button
             type="button"
             className={`dashboard-nav-item dashboard-nav-group-toggle${containsActive ? " dashboard-nav-group-current" : ""}`}
+            title={item.label}
+            aria-label={item.label}
             aria-expanded={expanded}
             onClick={() => setClosedGroups(current => ({
               ...current, [item.id]: !current[item.id],
@@ -1590,6 +1630,8 @@ export default function DashboardBase({
         key={item.id}
         type="button"
         className={`dashboard-nav-item${active ? " active" : ""}`}
+        title={item.label}
+        aria-label={item.label}
         aria-current={active ? "page" : undefined}
         disabled={!ready}
         onClick={() => selectMenu(item.id)}
@@ -1608,8 +1650,12 @@ export default function DashboardBase({
         refreshPermissions,
       }}
     >
-      <div className="dashboard-shell">
+      <div
+        className={`dashboard-shell${sidebarWidth <= 92 ? " dashboard-sidebar-collapsed" : ""}${sidebarResizing ? " dashboard-sidebar-resizing" : ""}`}
+        style={{ "--dashboard-sidebar-width": `${sidebarWidth}px` } as CSSProperties}
+      >
         <aside className="dashboard-sidebar">
+          <div className="dashboard-sidebar-scroll">
           <div className="dashboard-brand">
             <div
               className="dashboard-brand-icon"
@@ -1653,6 +1699,29 @@ export default function DashboardBase({
           >
             <LogoutOutlined /> Đăng xuất
           </button>
+          </div>
+          <div
+            className="dashboard-sidebar-resize-handle"
+            role="separator"
+            aria-label="Thay đổi độ rộng thanh menu"
+            aria-orientation="vertical"
+            aria-valuemin={SIDEBAR_MIN_WIDTH}
+            aria-valuemax={SIDEBAR_MAX_WIDTH}
+            aria-valuenow={sidebarWidth}
+            tabIndex={0}
+            onPointerDown={event => {
+              event.preventDefault();
+              sidebarResizeStart.current = { x: event.clientX, width: sidebarWidth };
+              setSidebarResizing(true);
+            }}
+            onKeyDown={event => {
+              if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                event.preventDefault();
+                setSidebarWidth(width => Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, width + (event.key === "ArrowRight" ? 12 : -12))));
+              } else if (event.key === "Home") setSidebarWidth(SIDEBAR_MIN_WIDTH);
+              else if (event.key === "End") setSidebarWidth(SIDEBAR_MAX_WIDTH);
+            }}
+          />
         </aside>
         <div className="dashboard-content">
           <header className="dashboard-topbar">

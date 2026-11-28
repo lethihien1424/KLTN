@@ -1,13 +1,12 @@
 import { api, ApiError, jsonBody, queryString } from "./apiClient";
 import { download } from "./bomExcelService";
 import type { Stock } from "./purchaseTypes";
+import type { ProductStatus } from "./sanPhamService";
 export type StockInput = {
   ma_nguyen_lieu?: string;
   ngay_ghi_nhan?: string;
   ton_kho_thuc_te: string;
   so_luong_book?: string;
-  ton_kho_an_toan: string;
-  ton_kho_toi_da: string;
   trang_thai: string;
   ly_do_id: string;
   ghi_chu?: string;
@@ -34,14 +33,16 @@ export const saveStock = (data: StockInput, row?: Stock) => {
   });
 };
 
-export const stockLevel = (r: Stock) => Number(r.ton_kho_kha_dung) < 0 ? "TON_AM"
-  : Number(r.ton_kho_kha_dung) < Number(r.ton_kho_an_toan) ? "CAN_NHAP" : "BINH_THUONG";
-export const stockLevelLabel = (r: Stock) => ({ TON_AM: "Tồn khả dụng âm", CAN_NHAP: "Cần bổ sung", BINH_THUONG: "Bình thường" })[stockLevel(r)];
+export const stockLevel = (r: Stock) => Number(r.ton_kho_kha_dung) > 0 ? "CON_TON" : "HET_TON";
+export const stockLevelLabel = (r: Stock) => stockLevel(r) === "CON_TON" ? "Còn tồn" : "Hết tồn";
 export type StockDetail = {
   ton_kho: Stock; hang_dang_ve: string; da_giu_chua_co_nguon: string; ngay_cap_nhat_gan_nhat?: string;
-  giu_theo_ke_hoach: { ma_ke_hoach: string; ma_cong_thuc: string; so_luong_giu: string; so_luong_xuat: string; da_huy: string }[];
+  giu_theo_ke_hoach: { ma_ke_hoach: string; ma_cong_thuc: string; so_luong_giu: string; so_luong_xuat: string; da_huy: string;
+    ten_san_pham?: string; so_luong_san_xuat?: number; ma_don_hang?: string | null; ma_lich_su_du_bao?: string | null;
+    so_luong_can?: string; so_luong_con_thieu?: string }[];
   giao_dich: { id: string; thoi_gian: string; ngay_kiem_ke: string; loai: string; so_luong: string; ton_truoc: string; ton_sau: string;
-    giu_truoc: string; giu_sau: string; tham_chieu: string; nguoi_thuc_hien: string; ten_nguoi_thuc_hien: string; ly_do: string; ghi_chu: string | null }[];
+    giu_truoc: string; giu_sau: string; tham_chieu: string; nguoi_thuc_hien: string; ten_nguoi_thuc_hien: string; ly_do: string; ghi_chu: string | null;
+    du_lieu_mo_phong?: boolean; tham_chieu_nguon?: string[] }[];
   don_mua: { ma_don_mua: string; ten_ncc: string; so_luong_mua: string; so_luong_thuc_nhan: string; con_cho_giao: string; ngay_du_kien_giao: string; trang_thai: string }[];
 };
 export const getStockDetail = (code: string) => api<StockDetail>(`/ton-kho-nguyen-lieu/${encodeURIComponent(code)}/chi-tiet`);
@@ -61,7 +62,15 @@ export const exportStockExcel = (filters: { search: string; muc_ton: string; nga
   return download("/ton-kho-nguyen-lieu/excel/export" + queryString(filters), `Ton_kho_nguyen_lieu_${date}.xlsx`);
 };
 export type StockPlan = { ma_ke_hoach: string; ten_san_pham: string; so_luong: number; trang_thai: string;
-  chi_tiet: { ma_nguyen_lieu: string; ten_nguyen_lieu: string; don_vi_do_luong: string; so_luong_giu: string; so_luong_xuat: string; da_huy: string }[] };
+  ma_lich_su_du_bao?: string | null; ma_don_hang?: string | null; loi_bom?: string | null;
+  chi_tiet: { ma_nguyen_lieu: string; ten_nguyen_lieu: string; don_vi_do_luong: string; so_luong_giu: string; so_luong_xuat: string; da_huy: string;
+    so_luong_can?: string; so_luong_con_thieu?: string; so_luong_chua_giu?: string; so_luong_thieu_thuc_te?: string; ton_kha_dung?: string; co_the_giu?: string }[] };
 export const listStockPlans = () => api<StockPlan[]>("/ton-kho-nguyen-lieu/san-xuat/ke-hoach");
+export type ProductionForecast = { ma_lich_su_du_bao: string; thoi_gian_chay: string;
+  san_pham: { ma_san_pham: string; ten_san_pham: string; trang_thai: ProductStatus; so_luong_du_bao: number;
+    ma_ke_hoach: string | null; co_the_lap_ke_hoach: boolean; ly_do_khong_the_lap: string | null }[] };
+export const listProductionForecasts = () => api<ProductionForecast[]>("/ton-kho-nguyen-lieu/san-xuat/du-bao");
+export const createForecastPlan = (payload: { ma_lich_su_du_bao: string; ma_san_pham: string; so_luong: number }) =>
+  api<StockPlan>("/ton-kho-nguyen-lieu/san-xuat/ke-hoach", { method: "POST", body: jsonBody(payload) });
 export const stockPlanAction = (code: string, action: "giu" | "xuat" | "huy", payload?: unknown) =>
-  api<{ message: string }>(`/ton-kho-nguyen-lieu/san-xuat/${encodeURIComponent(code)}/${action}`, { method: "POST", ...(payload ? { body: jsonBody(payload) } : {}) });
+  api<{ message: string } & Partial<StockPlan>>(`/ton-kho-nguyen-lieu/san-xuat/${encodeURIComponent(code)}/${action}`, { method: "POST", ...(payload ? { body: jsonBody(payload) } : {}) });

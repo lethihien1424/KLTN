@@ -385,7 +385,6 @@ class DuLieuBanHangService:
             plan.ma_san_pham = validated.ma_san_pham
             plan.ngay_ban = validated.ngay_ban
             plan.so_luong = validated.so_luong
-            plan.gia_goc = validated.gia_goc
             plan.trang_thai_san_xuat = (
                 model.trang_thai_san_xuat
             )

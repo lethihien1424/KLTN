@@ -98,11 +98,20 @@ from src.schemas.de_xuat_nhap_hang_schema import (
     TaoDonMuaTuDeXuatRequest,
     TaoDonMuaTuDeXuatResponse,
     TrangThaiDeXuat,
+    DeXuatGuiDuyetLaiRequest,
 )
 
 
 router = APIRouter(prefix='/de-xuat-nhap-hang', tags=['Đề xuất nhập hàng'])
 controller = DeXuatController()
+
+
+from src.schemas.de_xuat_nhap_hang_schema import DeXuatPreviewRequest
+
+
+@router.post('/xem-truoc', dependencies=[Depends(require_permission('de_xuat_nhap_hang', 'THEM'))])
+def preview_proposal(payload: DeXuatPreviewRequest, db: Session = Depends(get_db)):
+    return controller.service.preview(db, payload)
 
 
 @router.get('', response_model=list[DeXuatNhapHangSummaryResponse], dependencies=[Depends(require_permission('de_xuat_nhap_hang', 'XEM'))])
@@ -150,6 +159,13 @@ def reject_proposal(
     return controller.reject(db, ma_de_xuat, payload, current_user)
 
 
+@router.patch('/{ma_de_xuat}/gui-duyet-lai', response_model=DeXuatNhapHangDetailResponse,
+              dependencies=[Depends(require_permission('de_xuat_nhap_hang', 'THEM'))])
+def resubmit_rejected_proposal(ma_de_xuat: str, payload: DeXuatGuiDuyetLaiRequest,
+        db: Session = Depends(get_db), current_user: User = Depends(require_permission('de_xuat_nhap_hang', 'THEM'))):
+    return controller.resubmit_rejected(db, ma_de_xuat, payload, current_user)
+
+
 @router.post('/{ma_de_xuat}/tao-don-mua', response_model=TaoDonMuaTuDeXuatResponse, status_code=201, dependencies=[Depends(require_permission('don_mua_nguyen_lieu', 'THEM'))])
 def generate_purchase_orders(
     ma_de_xuat: str,
@@ -158,3 +174,10 @@ def generate_purchase_orders(
     current_user: User = Depends(require_permission("don_mua_nguyen_lieu", "THEM")),
 ):
     return controller.generate_orders(db, ma_de_xuat, payload, current_user)
+
+
+@router.patch('/{ma_de_xuat}/dieu-chinh-gui-duyet', response_model=DeXuatNhapHangDetailResponse,
+              dependencies=[Depends(require_permission('de_xuat_nhap_hang', 'THEM'))])
+def adjust_approved_proposal(ma_de_xuat: str, payload: DeXuatGuiDuyetLaiRequest,
+        db: Session = Depends(get_db), current_user: User = Depends(require_permission('de_xuat_nhap_hang', 'THEM'))):
+    return controller.adjust_approved(db, ma_de_xuat, payload, current_user)

@@ -760,101 +760,23 @@ class DashboardService:
         return start_date, end_date, period_label
 
     def inventory_alerts(self, db):
-        results = []
-
-        for stock, material in self.repository.low_stock(db):
-            avail = stock.ton_kho_kha_dung
-            safety = stock.ton_kho_an_toan
-
-            shortage = max(
-                Decimal("0"),
-                safety - avail,
-            )
-
-            level = (
-                "KHAN_CAP"
-                if avail <= Decimal("0")
-                else "CANH_BAO"
-            )
-
-            results.append(
-                {
-                    "ma_nguyen_lieu": stock.ma_nguyen_lieu,
-                    "ten_nguyen_lieu": material.ten_nguyen_lieu,
-                    "don_vi_do_luong": material.don_vi_do_luong,
-                    "ngay_ghi_nhan": stock.ngay_ghi_nhan,
-                    "ton_kho_thuc_te": stock.ton_kho_thuc_te,
-                    "so_luong_book": stock.so_luong_book,
-                    "ton_kho_kha_dung": stock.ton_kho_kha_dung,
-                    "ton_kho_an_toan": stock.ton_kho_an_toan,
-                    "so_luong_thieu_an_toan": shortage,
-                    "muc_do_canh_bao": level,
-                }
-            )
-
-        return results
+        return [{
+            "ma_nguyen_lieu": stock.ma_nguyen_lieu,
+            "ten_nguyen_lieu": material.ten_nguyen_lieu,
+            "don_vi_do_luong": material.don_vi_do_luong,
+            "ngay_ghi_nhan": stock.ngay_ghi_nhan,
+            "ton_kho_thuc_te": stock.ton_kho_thuc_te,
+            "so_luong_book": stock.so_luong_book,
+            "ton_kho_kha_dung": stock.ton_kho_kha_dung,
+            "muc_do_canh_bao": "HET_TON",
+        } for stock, material in self.repository.low_stock(db)]
 
     def inventory_alerts_detailed(self, db):
-        all_stocks = self.repository.all_inventory_status(db)
-
-        alert_items = []
-        khan_cap = 0
-        canh_bao = 0
-        an_toan = 0
-
-        for stock, material in all_stocks:
-            avail = stock.ton_kho_kha_dung
-            safety = stock.ton_kho_an_toan
-
-            shortage = max(
-                Decimal("0"),
-                safety - avail,
-            )
-
-            if avail <= Decimal("0"):
-                level = "KHAN_CAP"
-                khan_cap += 1
-
-            elif avail < safety:
-                level = "CANH_BAO"
-                canh_bao += 1
-
-            else:
-                level = "AN_TOAN"
-                an_toan += 1
-
-            if level in ("KHAN_CAP", "CANH_BAO"):
-                alert_items.append(
-                    {
-                        "ma_nguyen_lieu": stock.ma_nguyen_lieu,
-                        "ten_nguyen_lieu": material.ten_nguyen_lieu,
-                        "don_vi_do_luong": material.don_vi_do_luong,
-                        "ngay_ghi_nhan": stock.ngay_ghi_nhan,
-                        "ton_kho_thuc_te": stock.ton_kho_thuc_te,
-                        "so_luong_book": stock.so_luong_book,
-                        "ton_kho_kha_dung": stock.ton_kho_kha_dung,
-                        "ton_kho_an_toan": stock.ton_kho_an_toan,
-                        "so_luong_thieu_an_toan": shortage,
-                        "muc_do_canh_bao": level,
-                    }
-                )
-
-        total = khan_cap + canh_bao + an_toan
-
-        ty_le_an_toan = (
-            round(an_toan / total * 100, 1)
-            if total > 0
-            else 100.0
-        )
-
+        stocks = self.repository.all_inventory_status(db)
+        empty = self.inventory_alerts(db)
         return {
-            "tong_so_nguyen_lieu": total,
-            "duoi_ton_an_toan": khan_cap + canh_bao,
-            "khan_cap": khan_cap,
-            "canh_bao": canh_bao,
-            "an_toan": an_toan,
-            "ty_le_an_toan": ty_le_an_toan,
-            "items": alert_items,
+            "tong_so_nguyen_lieu": len(stocks), "het_ton": len(empty),
+            "con_ton": len(stocks) - len(empty), "items": empty,
         }
 
     def overview(self, db):
@@ -887,7 +809,7 @@ class DashboardService:
                 "tong_so": (
                     self.repository.active_material_count(db)
                 ),
-                "duoi_ton_an_toan": len(
+                "het_ton": len(
                     self.repository.low_stock(db)
                 ),
             },

@@ -7,6 +7,7 @@ from src.models.nguyen_lieu_model import NguyenLieu
 from src.models.user_model import User
 from src.repositories.nha_cung_cap_repository import NhaCungCapRepository
 from src.services.stock_accounting_service import StockAccountingService, local_today
+from src.services.note_provenance import expose_note_source, source_notes
 
 
 class DeliveryService:
@@ -91,8 +92,10 @@ class DeliveryService:
             query = query.where(DeliveryReceipt.ma_don_mua == order_code)
         if supplier_code is not None:
             query = query.where(DeliveryReceipt.ma_ncc == supplier_code)
-        return [{**{column.name: getattr(header, column.name) for column in DeliveryReceipt.__table__.columns if column.name != "request_payload"},
+        rows = list(db.execute(query.order_by(DeliveryReceipt.ngay_giao_thuc_te.desc(), DeliveryReceipt.thoi_gian.desc(), DeliveryReceiptLine.ma_nguyen_lieu)))
+        provenance = source_notes(db, 'phieu_nhan_nguyen_lieu', [header.ma_phieu_nhan for header, _, _, _ in rows])
+        return [expose_note_source({**{column.name: getattr(header, column.name) for column in DeliveryReceipt.__table__.columns if column.name != "request_payload"},
                  "chi_tiet_id": line.id, **{column.name: getattr(line, column.name) for column in DeliveryReceiptLine.__table__.columns if column.name not in ("id", "ma_phieu_nhan")},
                  "ten_nguyen_lieu": name, "ten_nguoi_xac_nhan": actor,
-                 "dung_han": header.ngay_giao_thuc_te <= header.ngay_du_kien_giao}
-                for header, line, name, actor in db.execute(query.order_by(DeliveryReceipt.ngay_giao_thuc_te.desc(), DeliveryReceipt.thoi_gian.desc(), DeliveryReceiptLine.ma_nguyen_lieu))]
+                 "dung_han": header.ngay_giao_thuc_te <= header.ngay_du_kien_giao}, provenance.get(header.ma_phieu_nhan, ()))
+                for header, line, name, actor in rows]
