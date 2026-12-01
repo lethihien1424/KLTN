@@ -40,12 +40,15 @@ export type StockDetail = {
   giu_theo_ke_hoach: { ma_ke_hoach: string; ma_cong_thuc: string; so_luong_giu: string; so_luong_xuat: string; da_huy: string;
     ten_san_pham?: string; so_luong_san_xuat?: number; ma_don_hang?: string | null; ma_lich_su_du_bao?: string | null;
     so_luong_can?: string; so_luong_con_thieu?: string }[];
-  giao_dich: { id: string; thoi_gian: string; ngay_kiem_ke: string; loai: string; so_luong: string; ton_truoc: string; ton_sau: string;
-    giu_truoc: string; giu_sau: string; tham_chieu: string; nguoi_thuc_hien: string; ten_nguoi_thuc_hien: string; ly_do: string; ghi_chu: string | null;
+  giao_dich: { id: string; ma_nguyen_lieu: string; thoi_gian: string; ngay_kiem_ke: string; loai: string; so_luong: string; ton_truoc: string; ton_sau: string;
+    giu_truoc: string; giu_sau: string; tham_chieu: string | null; nguoi_thuc_hien: string; ten_nguoi_thuc_hien: string | null; ly_do: string; ghi_chu: string | null;
+    ma_lien_quan?: string | null; ma_don_ban_lien_quan?: string | null;
     du_lieu_mo_phong?: boolean; tham_chieu_nguon?: string[] }[];
   don_mua: { ma_don_mua: string; ten_ncc: string; so_luong_mua: string; so_luong_thuc_nhan: string; con_cho_giao: string; ngay_du_kien_giao: string; trang_thai: string }[];
 };
 export const getStockDetail = (code: string) => api<StockDetail>(`/ton-kho-nguyen-lieu/${encodeURIComponent(code)}/chi-tiet`);
+export type StockMovement = StockDetail["giao_dich"][number];
+export const getReservationHistory = (code: string) => api<StockMovement[]>(`/ton-kho-nguyen-lieu/san-xuat/${encodeURIComponent(code)}/lich-su-giu`);
 export type StockExcelReport = {
   valid: boolean; total_rows: number; imported: number;
   items: { row: number; code: string; name: string; unit: string; before: string; after: string; date: string }[];

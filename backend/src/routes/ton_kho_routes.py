@@ -13,7 +13,7 @@ from src.dependencies.permission_dependency import require_permission
 from src.models.user_model import User
 from src.schemas.ton_kho_schema import TonKhoCreate, TonKhoResponse, TonKhoUpdate
 from src.services.stock_excel_service import StockExcelService, MAX_BYTES
-from src.services.stock_detail_service import stock_detail, production_plans
+from src.services.stock_detail_service import stock_detail, production_plans, reservation_history
 from src.services.stock_production_service import StockProductionService, IssueRequest, ReserveRequest
 from src.services.production_plan_service import ProductionPlanService, ForecastPlanInput
 
@@ -77,6 +77,11 @@ def historical_issue_list(offset: int = Query(0, ge=0), limit: int = Query(50, g
 @router.post('/san-xuat/{code}/giu', dependencies=[Depends(require_permission('ton_kho_nguyen_lieu', 'SUA'))])
 def reserve(code: str, payload: ReserveRequest | None = None, db: Session = Depends(get_db)):
     return jsonable_encoder(StockProductionService().reserve(db, code, payload), custom_encoder={Decimal: str})
+
+
+@router.get('/san-xuat/{code}/lich-su-giu', dependencies=[Depends(require_permission('ton_kho_nguyen_lieu', 'XEM'))])
+def plan_reservation_history(code: str, db: Session = Depends(get_db)):
+    return jsonable_encoder(reservation_history(db, code), custom_encoder={Decimal: str})
 
 
 @router.post('/san-xuat/{code}/xuat', dependencies=[Depends(require_permission('ton_kho_nguyen_lieu', 'SUA'))])

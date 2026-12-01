@@ -1,15 +1,25 @@
 import { useState } from "react";
 import DataTable from "../../components/common/DataTable";
 import DataOrigin from "../../components/common/DataOrigin";
-import { FormDrawer, LoadingState, ErrorState, useResource, formatNumber, formatDate } from "../../components/common/PurchaseUI";
+import { FormDrawer, LoadingState, ErrorState, useResource, formatNumber, formatDate, SearchInput, FilterSelect } from "../../components/common/PurchaseUI";
 import { getStockDetail, stockLevelLabel } from "../../services/tonKhoService";
 
-const movementNames: Record<string, string> = { NHAP: "Nhập", XUAT: "Xuất", KIEM_KE: "Kiểm kê/Điều chỉnh", TON_DAU_KY: "Tồn đầu kỳ", GIU: "Giữ nguyên liệu", HUY_GIU: "Hủy giữ" };
+const movementNames: Record<string, string> = { NHAP: "Nhập", XUAT: "Xuất", KIEM_KE: "Kiểm kê/Điều chỉnh", TON_DAU_KY: "Số dư ban đầu của sổ kho" };
 export default function StockDetailDrawer({ code, onClose }: { code: string; onClose: () => void }) {
   const [tab, setTab] = useState(0);
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("");
+  const [expanded, setExpanded] = useState("");
   const resource = useResource(() => getStockDetail(code), [code]);
   const detail = resource.data;
   const stock = detail?.ton_kho;
+  const movements = (detail?.giao_dich ?? []).filter(row =>
+    ["NHAP", "XUAT", "TON_DAU_KY", "KIEM_KE"].includes(row.loai) &&
+    (!kind || row.loai === kind) &&
+    [row.ma_lien_quan, row.ma_don_ban_lien_quan].some(value =>
+      (value ?? "").toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"))));
+  const quantity = (value: string) => `${formatNumber(value)} ${stock?.don_vi_do_luong ?? ""}`;
+  const signedQuantity = (value: string) => `${Number(value) > 0 ? "+" : Number(value) < 0 ? "−" : ""}${quantity(String(Math.abs(Number(value))))}`;
   return <FormDrawer open title={`Chi tiết tồn kho · ${stock?.ten_nguyen_lieu ?? code}`} onClose={onClose}>
     <div className="pm-actions" role="tablist" aria-label="Chi tiết tồn kho">
       {["Thông tin tồn kho", "Lịch sử nhập–xuất", "Đơn mua liên quan"].map((label, index) =>
@@ -39,18 +49,30 @@ export default function StockDetailDrawer({ code, onClose }: { code: string; onC
         ]} />
       </>}
       {tab === 1 && <>
-        <p className="pm-help">Chỉ hiển thị giao dịch được ghi nhận từ khi bật sổ kho. Các snapshot cũ không được chuyển thành lịch sử nhập hàng.</p>
-        <DataTable rows={detail.giao_dich} rowKey={(r) => r.id} columns={[
-          { key: "time", label: "Thời gian / ngày thực tế", render: (r) => <>{new Date(r.thoi_gian).toLocaleString("vi-VN")}<div className="pm-small">{formatDate(r.ngay_kiem_ke)}</div></> },
-          { key: "kind", label: "Loại", render: (r) => movementNames[r.loai] ?? r.loai },
-          { key: "quantity", label: "Tăng/giảm", render: (r) => formatNumber(r.so_luong) },
-          { key: "before", label: "Tồn trước", render: (r) => formatNumber(r.ton_truoc) },
-          { key: "after", label: "Tồn sau", render: (r) => formatNumber(r.ton_sau) },
-          { key: "held", label: "Đã giữ trước → sau", render: (r) => `${formatNumber(r.giu_truoc)} → ${formatNumber(r.giu_sau)}` },
-          { key: "ref", label: "Tham chiếu", render: (r) => r.tham_chieu },
-          { key: "actor", label: "Người thực hiện", render: (r) => `${r.ten_nguoi_thuc_hien} (${r.nguoi_thuc_hien})` },
-          { key: "reason", label: "Lý do / Ghi chú", render: (r) => <>{r.ly_do || "—"}<div className="pm-small">{r.ghi_chu || "—"}</div><DataOrigin value={r} /></> },
-        ]} />
+        <p className="pm-help">Hiển thị các lần nhập, xuất đã được ghi vào sổ kho.</p>
+        <div className="pm-toolbar">
+          <SearchInput value={search} onChange={value => { setSearch(value); setExpanded(""); }} placeholder="Tìm theo mã liên quan" />
+          <FilterSelect label="Loại giao dịch" value={kind} onChange={value => { setKind(value); setExpanded(""); }} options={[
+            { value: "", label: "Tất cả" }, { value: "NHAP", label: "Nhập" }, { value: "XUAT", label: "Xuất" },
+          ]} />
+        </div>
+        <DataTable resetPageKey={JSON.stringify([code, search, kind])} rows={movements} rowKey={(r) => r.id} columns={[
+          { key: "time", label: "Ngày giờ", render: (r) => <button type="button" className="pm-link" aria-expanded={expanded === r.id} onClick={() => setExpanded(expanded === r.id ? "" : r.id)}>{new Date(r.thoi_gian).toLocaleString("vi-VN")}<div className="pm-small">{expanded === r.id ? "Ẩn chi tiết" : "Xem chi tiết"}</div></button> },
+          { key: "kind", label: "Loại giao dịch", render: (r) => movementNames[r.loai] ?? r.loai },
+          { key: "quantity", label: "Số lượng nhập/xuất", numeric: true, render: (r) => signedQuantity(r.so_luong) },
+          { key: "after", label: "Tồn thực tế sau giao dịch", numeric: true, render: (r) => quantity(r.ton_sau) },
+          { key: "ref", label: "Mã liên quan", render: (r) => r.ma_lien_quan?.trim() || "—" },
+          { key: "actor", label: "Người thực hiện", render: (r) => r.ten_nguoi_thuc_hien?.trim() || "—" },
+        ]} renderExpanded={r => expanded === r.id ? <tr><td colSpan={6}>
+          <dl className="stock-details">
+            <dt>Ngày thực tế</dt><dd>{formatDate(r.ngay_kiem_ke)}</dd>
+            <dt>Tồn trước</dt><dd>{quantity(r.ton_truoc)}</dd>
+            <dt>Tồn sau</dt><dd>{quantity(r.ton_sau)}</dd>
+            <dt>Mã đơn bán liên quan</dt><dd>{r.ma_don_ban_lien_quan?.trim() || "—"}</dd>
+            <dt>Lý do</dt><dd>{r.ly_do || "—"}</dd>
+            <dt>Ghi chú</dt><dd>{r.ghi_chu || "—"}<DataOrigin value={r} /></dd>
+          </dl>
+        </td></tr> : null} />
       </>}
       {tab === 2 && <><p>{stock.ten_nguyen_lieu} · {stock.don_vi_do_luong}. Hàng đang về là phần chưa được chấp nhận của đơn còn mở. Đơn đã chốt không còn tính hàng chờ giao.</p><DataTable rows={detail.don_mua} rowKey={(r) => r.ma_don_mua} columns={[
         { key: "code", label: "Đơn mua", render: (r) => r.ma_don_mua },

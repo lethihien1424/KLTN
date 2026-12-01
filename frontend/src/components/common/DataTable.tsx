@@ -17,6 +17,7 @@ export default function DataTable<T>({
   onRowClick,
   pageSize = 10,
   renderExpanded,
+  resetPageKey,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -24,6 +25,7 @@ export default function DataTable<T>({
   onRowClick?: (row: T) => void;
   pageSize?: number;
   renderExpanded?: (row: T) => ReactNode;
+  resetPageKey?: string;
 }) {
   const [page, setPage] = useState(1);
   const [selectedPageSize, setSelectedPageSize] = useState(pageSize);
@@ -33,7 +35,7 @@ export default function DataTable<T>({
   }, [pageSize]);
   useEffect(() => {
     setPage(1);
-  }, [rows.length]);
+  }, [rows.length, resetPageKey]);
   const columnsWithActions = columns.map((column, index) => ({
     key: column.key,
     title: column.label,

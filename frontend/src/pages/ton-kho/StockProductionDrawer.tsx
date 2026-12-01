@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import DataTable from "../../components/common/DataTable";
 import { FormDrawer, Field, Feedback, LoadingState, ErrorState, useResource, useMutation, formatNumber, ConfirmDialog } from "../../components/common/PurchaseUI";
-import { createForecastPlan, listProductionForecasts, listStockPlans, stockPlanAction, type StockPlan } from "../../services/tonKhoService";
+import { createForecastPlan, listProductionForecasts, listStockPlans, stockPlanAction, getReservationHistory, type StockPlan } from "../../services/tonKhoService";
 import { productStatusLabels } from "../../services/sanPhamService";
 
 export default function StockProductionDrawer({ forecast = "", onClose, onChanged = () => {} }: { forecast?: string; onClose: () => void; onChanged?: () => void }) {
@@ -97,6 +97,7 @@ export default function StockProductionDrawer({ forecast = "", onClose, onChange
           { key: "physical-missing", label: "Thiếu thực tế", render: line => formatNumber(physicalShortage(line)) },
           { key: "available", label: "Kho khả dụng", render: line => formatNumber(line.ton_kha_dung ?? 0) },
         ]} />
+        <ReservationHistory key={r.ma_ke_hoach} plan={r} revision={plans.data} />
       </td></tr> : null} />}
     </FormDrawer>
     <ConfirmDialog open={Boolean(pending)} title={pending?.action === "giu" ? "Xác nhận giữ nguyên liệu" : "Xác nhận hủy phần giữ"} busy={mutation.busy} onClose={() => setPending(null)} onConfirm={() => void mutation.run(async () => {
@@ -129,5 +130,25 @@ export default function StockProductionDrawer({ forecast = "", onClose, onChange
         <Feedback error={mutation.error} success="" />
       </form>
     </FormDrawer>
+  </>;
+}
+
+function ReservationHistory({ plan, revision }: { plan: StockPlan; revision: unknown }) {
+  const history = useResource(() => getReservationHistory(plan.ma_ke_hoach), [plan.ma_ke_hoach, revision]);
+  return <>
+    <h4>Lịch sử giữ nguyên liệu</h4>
+    {history.loading ? <LoadingState /> : history.error ? <ErrorState message={history.error} retry={history.refetch} /> : <DataTable rows={history.data ?? []} rowKey={r => r.id} columns={[
+      { key: "time", label: "Ngày giờ", render: r => new Date(r.thoi_gian).toLocaleString("vi-VN") },
+      { key: "material", label: "Nguyên liệu", render: r => plan.chi_tiet.find(line => line.ma_nguyen_lieu === r.ma_nguyen_lieu)?.ten_nguyen_lieu ?? r.ma_nguyen_lieu },
+      { key: "kind", label: "Thao tác", render: r => r.loai === "HUY_GIU" ? "Hủy giữ" : "Giữ / Giữ thêm" },
+      { key: "quantity", label: "Thay đổi đã giữ", render: r => {
+        const delta = Number(r.giu_sau) - Number(r.giu_truoc);
+        const unit = plan.chi_tiet.find(line => line.ma_nguyen_lieu === r.ma_nguyen_lieu)?.don_vi_do_luong ?? "";
+        return `${delta > 0 ? "+" : delta < 0 ? "−" : ""}${formatNumber(Math.abs(delta))} ${unit}`;
+      } },
+      { key: "held", label: "Đã giữ trong kho trước → sau", render: r => `${formatNumber(r.giu_truoc)} → ${formatNumber(r.giu_sau)}` },
+      { key: "actor", label: "Người thực hiện", render: r => r.ten_nguoi_thuc_hien?.trim() || "—" },
+      { key: "note", label: "Ghi chú", render: r => r.ghi_chu || r.ly_do || "—" },
+    ]} />}
   </>;
 }

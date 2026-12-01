@@ -1,6 +1,21 @@
 """Read-only historical issues, safe before explicit migration is applied."""
 from sqlalchemy import text
 
+
+def historical_movement_codes(db, material):
+    """Resolve by the exact ledger link, never by notes or header IDs."""
+    if db.scalar(text("SELECT to_regclass('public.phieu_xuat_lich_su')")) is None:
+        return {}
+    return {row['ma_giao_dich_kho']: dict(row) for row in db.execute(text('''
+        SELECT d.ma_giao_dich_kho, h.ma_lo AS ma_lien_quan,
+               s.ma_don_hang AS ma_don_ban_lien_quan
+        FROM chi_tiet_phieu_xuat_lich_su d
+        JOIN phieu_xuat_lich_su h ON h.id = d.ma_phieu_xuat
+        LEFT JOIN lich_su_tieu_thu s ON s.ma_lich_su = h.ma_lich_su
+        WHERE d.ma_nguyen_lieu = :material
+    '''), {'material': material}).mappings()}
+
+
 def historical_issues(db,offset=0,limit=50,search=''):
     if db.scalar(text("SELECT to_regclass('public.phieu_xuat_lich_su')")) is None:
         return {'total':0,'items':[],'schema_ready':False}
