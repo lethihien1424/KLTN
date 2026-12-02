@@ -1,8 +1,9 @@
-"""Demand quantities at stock precision and deterministic sharing of free stock.
+"""Demand quantities at stock precision and coverage from actual free stock.
 
 Forecast plans replace the corresponding forecast quantity. Independent customer
-plans and other executing forecasts share the same free-stock budget, oldest
-source first. Reservations/issued quantities belong exclusively to their plan.
+plans share the free-stock budget in the aggregate view. A selected forecast
+uses current warehouse availability; previewing other forecasts does not reserve
+stock. Reservations/issued quantities belong exclusively to their plan.
 No stock or document is written by this calculation.
 """
 from collections import defaultdict
@@ -24,8 +25,13 @@ class DemandCoverageService:
 
     def sources(self, db, selected, through):
         plans = self.repository.production_plans(db, through)
+        if selected:
+            # Only persisted reservations reduce warehouse availability. Other
+            # forecasts must not consume free stock through a read-only preview.
+            plans = [p for p in plans if p.ma_lich_su_du_bao == selected]
         source_codes = {p.ma_lich_su_du_bao for p in plans if p.ma_lich_su_du_bao}
-        source_codes.update(self.repository.executing_forecasts(db))
+        if not selected:
+            source_codes.update(self.repository.executing_forecasts(db))
         if selected:
             source_codes.add(selected)
         sources = {}
@@ -72,9 +78,16 @@ class DemandCoverageService:
         return sources
 
     @staticmethod
-    def allocate_stock(sources, inventories, materials):
+    def allocate_stock(sources, inventories, materials, selected=None):
         pool = {code: max(ZERO, row.ton_kho_kha_dung) / (Decimal("1000") if materials[code].don_vi_do_luong.strip().lower() == "g" else Decimal("1"))
                 for code, row in inventories.items()}
+        if selected:
+            # This is warehouse availability, not a demand-capped allocation.
+            # The computed inventory column already subtracts all held stock.
+            sources[selected]["available"] = {
+                code: pool.get(code, ZERO) for code in sources[selected]["demand"]
+            }
+            return
         for key in sorted(sources, key=lambda code: sources[code]["priority"]):
             source = sources[key]
             source["available"] = {}

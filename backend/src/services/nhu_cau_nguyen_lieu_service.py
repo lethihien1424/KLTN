@@ -111,7 +111,7 @@ class NhuCauNguyenLieuService:
         missing_inventory = [code for code in all_codes if code not in inventories]
         if missing_inventory:
             raise HTTPException(422, "Thiếu snapshot tồn kho cho nguyên liệu: " + ", ".join(missing_inventory))
-        coverage.allocate_stock(sources, inventories, materials)
+        coverage.allocate_stock(sources, inventories, materials, selected=forecast_code)
         selected_sources = [sources[forecast_code]] if forecast_code else list(sources.values())
         demand = defaultdict(lambda: ZERO)
         held = defaultdict(lambda: ZERO)
@@ -188,6 +188,6 @@ class NhuCauNguyenLieuService:
                 "ton_phan_bo_nguon_khac_kg": sum((source["available"].get(code, ZERO) for key, source in sources.items() if forecast_code and key != forecast_code), ZERO),
                 "ke_hoach_lien_quan": plan_trace[code],
                 "phan_bo_ton_kho": [dict(nguon=key, so_luong_kg=source["available"].get(code, ZERO)) for key, source in sources.items() if source["available"].get(code, ZERO) > ZERO],
-                "cach_tinh": "Chốt nhu cầu một lần theo 0,01 đơn vị lưu kho (kg hoặc g), làm tròn HALF_UP. Kế hoạch của dự báo thay phần dự báo tương ứng; kế hoạch đơn hàng là nhu cầu độc lập. Tồn tự do phân bổ cho các nguồn theo ngày nguồn, rồi mã nguồn. Giữ/xuất chỉ bù kế hoạch sở hữu; hàng nhận đã nằm trong tồn, không trừ lại.",
+                "cach_tinh": "Chốt nhu cầu một lần theo 0,01 đơn vị lưu kho (kg hoặc g), làm tròn HALF_UP. Kế hoạch của dự báo thay phần dự báo tương ứng. Với nguồn dự báo đã chọn, dùng tồn khả dụng của snapshot mới nhất như màn Tồn kho: tồn thực tế trừ lượng đã giữ; không phân bổ giả định cho dự báo khác và không trừ giữ lần hai. Giữ/xuất chỉ bù kế hoạch sở hữu. Chỉ trừ hàng chờ nhận và chứng từ đang xử lý đúng nguồn; hàng đã nhận nằm trong tồn, không trừ lại. Với nhu cầu tổng hợp, tồn tự do được phân bổ một lần theo ngày nguồn, rồi mã nguồn.",
             })
         return {"ma_lich_su_du_bao": forecast_code, "chi_tiet": result}

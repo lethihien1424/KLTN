@@ -10,8 +10,10 @@ from src.models.ton_kho_nguyen_lieu_model import TonKhoNguyenLieu
 
 class TonKhoRepository:
     @staticmethod
-    def list(db: Session, search=None, trang_thai=None, ngay_ghi_nhan=None, latest_only=False):
+    def list(db: Session, search=None, trang_thai=None, ngay_ghi_nhan=None, latest_only=False, material_codes=None):
         query = select(TonKhoNguyenLieu, NguyenLieu).join(NguyenLieu)
+        if material_codes is not None:
+            query = query.where(TonKhoNguyenLieu.ma_nguyen_lieu.in_(material_codes))
         if search and search.strip():
             term = search.strip().replace("/", "//").replace("%", "/%").replace("_", "/_")
             query = query.where(or_(
@@ -31,7 +33,7 @@ class TonKhoRepository:
                 TonKhoNguyenLieu.ma_nguyen_lieu == latest.c.material,
                 TonKhoNguyenLieu.ngay_ghi_nhan == latest.c.recorded,
             ))
-        return db.execute(query.order_by(
+        return db.execute(query.execution_options(populate_existing=True).order_by(
             TonKhoNguyenLieu.ngay_ghi_nhan.desc(), TonKhoNguyenLieu.ma_nguyen_lieu,
         )).all()
 

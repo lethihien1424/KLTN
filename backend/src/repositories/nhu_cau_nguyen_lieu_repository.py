@@ -8,13 +8,13 @@ from src.models.don_mua_nguyen_lieu import DonMuaNguyenLieu
 from src.models.lich_su_du_bao import LichSuDuBao
 from src.models.nguyen_lieu_model import NguyenLieu
 from src.models.san_pham_model import SanPham
-from src.models.ton_kho_nguyen_lieu_model import TonKhoNguyenLieu
 from src.models.chi_tiet_de_xuat import ChiTietDeXuatNhapHang
 from src.models.de_xuat_nhap_hang import DeXuatNhapHang
 from src.models.ke_hoach_san_xuat_model import KeHoachSanXuat
 from src.models.stock_movement_model import StockReservation
 from src.models.delivery_receipt_model import DeliveryReceipt, DeliveryReceiptLine
 from src.models.nha_cung_cap_model import NhaCungCap
+from src.repositories.ton_kho_repository import TonKhoRepository
 
 
 class NhuCauNguyenLieuRepository:
@@ -141,17 +141,10 @@ class NhuCauNguyenLieuRepository:
 
     @staticmethod
     def latest_inventories(db, codes):
-        latest = select(
-            TonKhoNguyenLieu.ma_nguyen_lieu.label("material"),
-            func.max(TonKhoNguyenLieu.ngay_ghi_nhan).label("recorded"),
-        ).where(TonKhoNguyenLieu.ma_nguyen_lieu.in_(codes)).group_by(
-            TonKhoNguyenLieu.ma_nguyen_lieu
-        ).subquery()
-        rows = db.scalars(select(TonKhoNguyenLieu).join(latest, and_(
-            TonKhoNguyenLieu.ma_nguyen_lieu == latest.c.material,
-            TonKhoNguyenLieu.ngay_ghi_nhan == latest.c.recorded,
-        )).execution_options(populate_existing=True))
-        return {row.ma_nguyen_lieu: row for row in rows}
+        # Same latest snapshot and generated actual-minus-held value as stock UI.
+        return {row.ma_nguyen_lieu: row for row, _ in TonKhoRepository.list(
+            db, latest_only=True, material_codes=codes,
+        )}
 
     @staticmethod
     def incoming_quantities(db, codes, committed_statuses):
