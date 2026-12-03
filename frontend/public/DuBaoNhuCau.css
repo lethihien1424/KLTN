@@ -1615,3 +1615,721 @@
         grid-template-columns: 1fr !important;
     }
 }
+
+.db-page .db-chart-scroll {
+    overflow-x: auto;
+    justify-content: flex-start;
+    padding-top: 8px;
+}
+
+.db-page .db-chart-scroll .db-chart-column {
+    flex: 1 0 72px;
+    min-width: 72px;
+}
+
+.db-page .db-bounds-grid {
+    grid-template-columns: minmax(190px, 1.3fr) minmax(150px, 1fr) 100px 120px 100px 24px;
+}
+
+
+/* Giải thích Prophet – dùng cùng màu và cấu trúc trang hiện tại */
+
+.db-explain {
+    white-space: normal;
+    text-align: left;
+    color: var(--db-dark);
+}
+
+.db-explain summary,
+.db-explain-detail summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.db-explain summary::-webkit-details-marker {
+    display: none;
+}
+
+.db-explain>summary {
+    color: var(--db-blue);
+    font-size: 13px;
+    padding: 6px 0;
+}
+
+.db-explain[open]>summary svg,
+.db-explain-detail[open]>summary .db-explain-button svg {
+    transform: rotate(180deg);
+}
+
+.db-explain-body {
+    padding: 14px;
+    border: 1px solid var(--db-border);
+    border-radius: 10px;
+    background: var(--db-soft);
+    display: grid;
+    gap: 12px;
+}
+
+.db-explain-part {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--db-border);
+}
+
+.db-explain-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+}
+
+.db-explain-track {
+    flex: 1;
+    height: 7px;
+    border-radius: 10px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.db-explain-fill {
+    display: block;
+    height: 100%;
+    border-radius: 10px;
+    background: #64748b;
+}
+
+.db-explain-fill.season {
+    background: #2563eb;
+}
+
+.db-explain-fill.holiday {
+    background: #16a34a;
+}
+
+.db-explain-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid var(--db-border);
+    border-radius: 16px;
+    background: white;
+    padding: 4px 10px;
+    font-size: 12px;
+}
+
+.db-explain-note,
+.db-explain-old {
+    font-size: 12px;
+    color: var(--db-muted);
+    margin: 5px 0;
+    line-height: 1.6;
+}
+
+.db-explain-panel {
+    background: white;
+    border: 1px solid var(--db-border);
+    border-radius: 8px;
+    margin-top: 10px;
+    padding: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.db-explain-panel h4,
+.db-explain-body h4 {
+    margin: 0 0 6px;
+    font-size: 14px;
+}
+
+.db-explain-panel p {
+    margin: 8px 0;
+}
+
+.db-formula {
+    font-family: Cambria, Georgia, serif;
+    font-size: 16px;
+    text-align: center;
+    padding: 12px 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.db-explain-interval {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 3px solid #2563eb;
+    padding-top: 12px;
+}
+
+.db-explain-interval>div {
+    display: grid;
+    gap: 5px;
+    text-align: center;
+}
+
+.db-explain-interval b {
+    font-size: 19px;
+}
+
+.db-explain-interval small {
+    color: var(--db-muted);
+}
+
+.db-explain-panel .db-history-table {
+    font-size: 12px;
+    min-width: 420px;
+}
+
+
+/* Prophet: rõ ràng, ưu tiên giải thích nghiệp vụ; tham số chuyên sâu mở khi cần. */
+
+.db-page .db-explain-body {
+    background: #f0f5fc;
+    border: 1px solid #ccdcef;
+    padding: 18px;
+    gap: 16px;
+    color: #172b4d;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+.db-page .db-explain-intro h3 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    color: #183c78;
+}
+
+.db-page .db-explain-intro p,
+.db-page .db-explain-total p {
+    margin: 5px 0;
+    color: #475569;
+    font-size: 13px;
+}
+
+.db-page .db-explain-part,
+.db-page .db-explain-total,
+.db-page .db-explain-range {
+    background: #fff;
+    border: 1px solid #d6e2f2;
+    border-radius: 12px;
+    padding: 16px;
+    min-width: 0;
+}
+
+.db-page .db-explain-line b {
+    font-size: 15px;
+    color: #1e3a5f;
+}
+
+.db-page .db-explain-line strong {
+    font-size: 19px;
+    color: #1d4ed8;
+}
+
+.db-page .db-explain-note {
+    font-size: 13px;
+    color: #52657d;
+}
+
+.db-page .db-explain-track {
+    height: 9px;
+    background: #e3eaf4;
+}
+
+.db-page .db-explain-fill.negative {
+    background: #b45309;
+}
+
+.db-page .db-explain-button {
+    background: #eff6ff;
+    border: 1px solid #b8cef2;
+    color: #1d4ed8;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 5px 12px;
+}
+
+.db-page .db-explain-panel {
+    background: #fff;
+    border: 1px solid #c7d9f1;
+    border-left: 4px solid #2563eb;
+    padding: 16px;
+    margin-top: 14px;
+    font-size: 14px;
+}
+
+.db-page .db-explain-panel h4,
+.db-page .db-explain-body h4 {
+    font-size: 15px;
+    color: #183c78;
+}
+
+.db-page .db-formula {
+    font-family: Cambria, 'Times New Roman', serif;
+    font-size: 18px;
+    color: #183c78;
+    background: #f2f6fc;
+    border: 1px solid #dce7f6;
+    border-radius: 8px;
+    margin: 10px 0;
+    padding: 13px;
+}
+
+.db-page .db-technical {
+    border: 1px solid #dce7f6;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 12px;
+    background: #f8faff;
+}
+
+.db-page .db-technical>summary {
+    color: #1d4ed8;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.db-page .db-technical[open]>summary {
+    margin-bottom: 12px;
+}
+
+.db-page .db-technical[open]>summary svg {
+    transform: rotate(180deg);
+}
+
+.db-page .db-explain-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.db-page .db-explain-facts>div {
+    background: #f5f8fc;
+    padding: 12px;
+    border-radius: 8px;
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
+}
+
+.db-page .db-explain-facts small {
+    font-size: 12px;
+    color: #52657d;
+}
+
+.db-page .db-explain-facts b {
+    font-size: 15px;
+    color: #183c78;
+}
+
+.db-page .db-explain-chart {
+    margin: 12px 0;
+    border: 1px solid #dce7f6;
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.db-page .db-explain-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.db-page .db-explain-chart text {
+    font-size: 11px;
+    fill: #475569;
+}
+
+.db-page .db-explain-chart p {
+    font-size: 12px;
+    color: #52657d;
+}
+
+.db-page .db-holiday-active {
+    padding: 12px;
+    border: 1px solid #d6e2f2;
+    border-radius: 8px;
+    margin: 10px 0;
+}
+
+.db-page .db-range-strip {
+    display: flex;
+    overflow: hidden;
+    border-radius: 6px;
+    gap: 2px;
+    text-align: center;
+    font-size: 12px;
+}
+
+.db-page .db-range-strip span {
+    background: #dce5f0;
+    padding: 8px 2px;
+}
+
+.db-page .db-range-strip b {
+    background: #2563eb;
+    color: #fff;
+    padding: 8px 2px;
+}
+
+.db-page .db-explain-panel .db-history-table {
+    font-size: 13px;
+}
+
+.db-page .db-explain-panel .db-history-table th {
+    background: #eaf1fc;
+    color: #183c78;
+}
+
+@media(max-width:700px) {
+    .db-page .db-explain-facts {
+        grid-template-columns: 1fr;
+    }
+    .db-page .db-explain-body,
+    .db-page .db-explain-panel {
+        padding: 10px;
+    }
+}
+
+
+/* Giải thích dự báo: phân cấp rõ, không hiển thị bảng tham số toán học. */
+
+.db-page .db-explain>summary {
+    background: #edf4ff;
+    border: 1px solid #cfdef5;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-weight: 600;
+    color: #1d4ed8;
+}
+
+.db-page .db-explain-body {
+    margin-top: 10px;
+    background: #f5f8fd;
+    padding: 16px;
+}
+
+.db-page .db-explain-part {
+    border-left: 3px solid #2563eb;
+    padding: 16px;
+}
+
+.db-page .db-explain-panel {
+    border-left: 1px solid #d6e2f2;
+    background: #f9fbff;
+}
+
+.db-page .db-component-result {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-top: 14px;
+    background: #edf4ff;
+    border-radius: 8px;
+    color: #183c78;
+    font-weight: 600;
+    flex-wrap: wrap;
+}
+
+.db-page .db-component-result strong {
+    font-size: 20px;
+    color: #1d4ed8;
+}
+
+.db-page .db-formula-legend {
+    text-align: center;
+    color: #52657d;
+    font-size: 12px;
+}
+
+.db-page .db-explain-chart {
+    background: white;
+}
+
+.db-page .db-explain-range .db-technical>summary {
+    padding: 4px;
+}
+
+
+/* V4: bằng chứng số liệu lấy từ lần chạy Prophet */
+
+.db-page .db-explain-evidence {
+    margin: 14px 0;
+    padding: 14px;
+    background: #fff;
+    border: 1px solid #cbdcf2;
+    border-radius: 10px;
+}
+
+.db-page .db-explain-evidence h4 {
+    margin: 0 0 10px;
+    color: #183c78;
+    font-size: 15px;
+}
+
+.db-page .db-explain-evidence .db-explain-facts {
+    margin: 10px 0;
+}
+
+.db-page .db-explain-evidence .db-explain-facts b {
+    font-variant-numeric: tabular-nums;
+    font-size: 16px;
+}
+
+.db-page .db-sample-boundary td {
+    background: #eaf2ff;
+    color: #1d4ed8;
+    font-weight: 600;
+}
+
+.db-page .db-holiday-active .db-history-table {
+    min-width: 760px;
+}
+
+.db-page .db-explain-range .db-technical {
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+
+/* Xu hướng: từng bước giải thích, công thức phân số và bảng hệ số. */
+
+.db-page .db-trend-calculation {
+    min-width: 0;
+    margin-top: 16px;
+}
+
+.db-page .db-trend-step {
+    background: #fff;
+    border: 1px solid #dce7f6;
+    border-radius: 10px;
+    margin-top: 12px;
+    padding: 16px;
+    min-width: 0;
+}
+
+.db-page .db-trend-step h5 {
+    color: #183c78;
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0 0 10px;
+}
+
+.db-page .db-trend-step p {
+    line-height: 1.65;
+    margin: 8px 0;
+}
+
+.db-page .db-trend-step .db-formula {
+    overflow-x: auto;
+    text-align: center;
+    line-height: 1.7;
+    font-variant-numeric: tabular-nums;
+}
+
+.db-page .db-math-fraction {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: stretch;
+    vertical-align: middle;
+    text-align: center;
+    margin: 0 5px;
+}
+
+.db-page .db-math-fraction>span:first-child {
+    border-bottom: 1px solid currentColor;
+    padding: 2px 5px;
+}
+
+.db-page .db-math-fraction>span:last-child {
+    padding: 2px 5px;
+}
+
+.db-page .db-math-cases {
+    display: inline-flex;
+    flex-direction: column;
+    border-left: 2px solid currentColor;
+    border-radius: 6px 0 0 6px;
+    padding-left: 12px;
+    vertical-align: middle;
+    text-align: left;
+}
+
+.db-page .db-math-wrap {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.db-page .db-trend-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+}
+
+.db-page .db-trend-metrics>div {
+    background: #f2f6fc;
+    padding: 12px;
+    border-radius: 8px;
+    display: grid;
+    gap: 6px;
+    overflow-wrap: anywhere;
+}
+
+.db-page .db-trend-metrics small {
+    color: #526077;
+    font-size: 12px;
+}
+
+.db-page .db-trend-metrics b {
+    color: #183c78;
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+}
+
+.db-page .db-trend-label {
+    display: block;
+    color: #334155;
+    font-weight: 600;
+    margin-top: 10px;
+}
+
+.db-page .db-trend-select {
+    font: inherit;
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    border: 1px solid #c7d9f1;
+    border-radius: 8px;
+    background: white;
+    padding: 9px 12px;
+    margin: 8px 0 12px;
+    color: #183c78;
+}
+
+.db-page .db-trend-check {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 8px 0;
+}
+
+.db-page .db-trend-point {
+    background: #edf4ff;
+    color: #1d4ed8;
+    border: 1px solid #cfdef5;
+    border-radius: 6px;
+    padding: 3px 9px;
+    cursor: pointer;
+}
+
+.db-page .db-trend-point[aria-pressed="true"] {
+    background: #2563eb;
+    color: white;
+}
+
+.db-page .db-trend-step .db-history-table {
+    min-width: 0;
+}
+
+.db-page .db-trend-step .db-technical .db-history-table {
+    min-width: 670px;
+}
+
+.db-page .db-holiday-active .db-holiday-simple {
+    min-width: 500px;
+}
+
+@media(max-width:700px) {
+    .db-page .db-trend-step {
+        padding: 10px;
+    }
+    .db-page .db-trend-metrics {
+        grid-template-columns: 1fr;
+    }
+    .db-page .db-trend-step .db-formula {
+        font-size: 16px;
+    }
+}
+
+
+/* Hai đoạn xu hướng quanh changepoint: số liệu từ mô hình đã học. */
+
+.db-page .db-slope-visual {
+    min-width: 0;
+}
+
+.db-page .db-slope-chart {
+    background: #fff;
+    padding: 14px;
+}
+
+.db-page .db-slope-chart .db-slope-cp {
+    fill: #b45309;
+    font-weight: 600;
+}
+
+.db-page .db-slope-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    font-size: 12px;
+    color: #475569;
+}
+
+.db-page .db-slope-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.db-page .db-slope-legend i {
+    display: inline-block;
+    width: 22px;
+    height: 3px;
+    background: #64748b;
+    border-radius: 3px;
+}
+
+.db-page .db-slope-legend span:last-child i {
+    background: #2563eb;
+}
+
+.db-page .db-slope-table {
+    min-width: 740px !important;
+    font-variant-numeric: tabular-nums;
+}
+
+.db-page .db-slope-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 14px 0;
+}
+
+.db-page .db-slope-cards>div {
+    min-width: 0;
+    border: 1px solid #dce7f6;
+    border-radius: 9px;
+    padding: 12px;
+}
+
+.db-page .db-slope-cards .db-formula {
+    font-size: 14px;
+    margin: 0;
+    padding: 10px 6px;
+}
+
+@media(max-width:900px) {
+    .db-page .db-slope-cards {
+        grid-template-columns: 1fr;
+    }
+}

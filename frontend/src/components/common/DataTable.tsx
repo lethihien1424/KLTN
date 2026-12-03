@@ -9,6 +9,7 @@ export type Column<T> = {
   label: ReactNode;
   render: (row: T) => ReactNode;
   numeric?: boolean;
+  align?: "left" | "center" | "right";
 };
 export default function DataTable<T>({
   rows,
@@ -39,7 +40,7 @@ export default function DataTable<T>({
   const columnsWithActions = columns.map((column, index) => ({
     key: column.key,
     title: column.label,
-    align: column.numeric ? "right" as const : "left" as const,
+    align: column.align ?? (column.numeric ? "right" as const : "left" as const),
     className: column.key === "actions" ? "pm-action-cell" : column.numeric ? "numeric" : undefined,
     render: (row: T) => index === 0 && onRowClick ? (
       <button

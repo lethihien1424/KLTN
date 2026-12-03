@@ -29,14 +29,14 @@ class LichSuTieuThu(Base):
         nullable=False,
     )
 
-    ma_ctkm = Column(
-        String(30),
-        ForeignKey(
-            "chuong_trinh_khuyen_mai.ma_ctkm",
-            ondelete="RESTRICT",
-        ),
-        nullable=True,
-    )
+    # ma_ctkm = Column(
+    #     String(30),
+    #     ForeignKey(
+    #         "chuong_trinh_khuyen_mai.ma_ctkm",
+    #         ondelete="RESTRICT",
+    #     ),
+    #     nullable=True,
+    # )
 
     ma_san_pham = Column(
         String(20),
@@ -44,7 +44,7 @@ class LichSuTieuThu(Base):
         nullable=False,
     )
 
-    ngay_ban = Column(Date, nullable=True)
+    ngay_ban = Column(Date, nullable=False)
     ngay_giao_hang = Column(Date, nullable=True)
 
     so_luong_ban = Column(
@@ -52,48 +52,48 @@ class LichSuTieuThu(Base):
         nullable=False,
     )
 
-    gia_goc = Column(
+    don_gia = Column(
         Numeric(15, 2),
         nullable=True,
     )
 
-    muc_giam_gia = Column(
-        Numeric(5, 4),
-        nullable=False,
-        default=0,
-        server_default="0",
-    )
+    # muc_giam_gia = Column(
+    #     Numeric(5, 4),
+    #     nullable=False,
+    #     default=0,
+    #     server_default="0",
+    # )
 
-    gia_ban_sau_giam = Column(
-        Numeric(15, 2),
-        nullable=True,
-    )
+    # gia_ban_sau_giam = Column(
+    #     Numeric(15, 2),
+    #     nullable=True,
+    # )
 
-    co_khuyen_mai = Column(
-        Boolean,
-        nullable=False,
-        default=False,
-        server_default="false",
-    )
+    # co_khuyen_mai = Column(
+    #     Boolean,
+    #     nullable=False,
+    #     default=False,
+    #     server_default="false",
+    # )
 
-    chuong_trinh_km = Column(
-        String(150),
-        nullable=True,
-    )
+    # chuong_trinh_km = Column(
+    #     String(150),
+    #     nullable=True,
+    # )
 
-    kenh_ban_hang = Column(
-        String(50),
-        nullable=True,
-    )
+    # kenh_ban_hang = Column(
+    #     String(50),
+    #     nullable=True,
+    # )
 
-    ma_ngay_le = Column(
-        String(20),
-        ForeignKey(
-            "ngay_le.ma_ngay_le",
-            ondelete="SET NULL",
-        ),
-        nullable=True,
-    )
+    # ma_ngay_le = Column(
+    #     String(20),
+    #     ForeignKey(
+    #         "ngay_le.ma_ngay_le",
+    #         ondelete="SET NULL",
+    #     ),
+    #     nullable=True,
+    # )
 
     trang_thai_don_hang = Column(
         String(30),

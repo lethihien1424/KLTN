@@ -311,13 +311,10 @@ CREATE TABLE ton_kho_nguyen_lieu (
             ton_kho_toi_da
             >= ton_kho_an_toan
         ),
-    ton_kho_kha_dung = Column(
-    Numeric(14, 2),
-    Computed(
-        "ton_kho_thuc_te - so_luong_book",
-        persisted=True,
-    ),
-)
+    ton_kho_kha_dung NUMERIC(14, 2)
+    GENERATED ALWAYS AS (
+        ton_kho_thuc_te - so_luong_book
+    ) STORED,
     trang_thai VARCHAR(30) NOT NULL,
 
 
@@ -567,61 +564,61 @@ CREATE SEQUENCE lich_su_du_bao_seq START 1;
 CREATE SEQUENCE chi_tiet_lich_su_du_bao_seq START 1;
 
 
--- 1. Bảng chương trình khuyến mãi
-CREATE TABLE IF NOT EXISTS chuong_trinh_khuyen_mai (
-    ma_ctkm VARCHAR(30) PRIMARY KEY,
-    ma_ctkm_goc VARCHAR(150),
-    ten_ctkm VARCHAR(200) NOT NULL,
-    ngay_bat_dau DATE NOT NULL,
-    ngay_ket_thuc DATE NOT NULL,
-    so_luong_dat_quy_dinh INTEGER NOT NULL,
-    hinh_thuc_uu_dai VARCHAR(30) NOT NULL,
-    muc_giam_phan_tram NUMERIC(5,2) NOT NULL,
-    trang_thai VARCHAR(30) NOT NULL,
+-- -- 1. Bảng chương trình khuyến mãi
+-- CREATE TABLE IF NOT EXISTS chuong_trinh_khuyen_mai (
+--     ma_ctkm VARCHAR(30) PRIMARY KEY,
+--     ma_ctkm_goc VARCHAR(150),
+--     ten_ctkm VARCHAR(200) NOT NULL,
+--     ngay_bat_dau DATE NOT NULL,
+--     ngay_ket_thuc DATE NOT NULL,
+--     so_luong_dat_quy_dinh INTEGER NOT NULL,
+--     hinh_thuc_uu_dai VARCHAR(30) NOT NULL,
+--     muc_giam_phan_tram NUMERIC(5,2) NOT NULL,
+--     trang_thai VARCHAR(30) NOT NULL,
 
-    CONSTRAINT ck_ctkm_ngay
-        CHECK (ngay_ket_thuc >= ngay_bat_dau),
+--     CONSTRAINT ck_ctkm_ngay
+--         CHECK (ngay_ket_thuc >= ngay_bat_dau),
 
-    CONSTRAINT ck_ctkm_so_luong
-        CHECK (so_luong_dat_quy_dinh > 0),
+--     CONSTRAINT ck_ctkm_so_luong
+--         CHECK (so_luong_dat_quy_dinh > 0),
 
-    CONSTRAINT ck_ctkm_hinh_thuc
-        CHECK (hinh_thuc_uu_dai = 'GIAM_PHAN_TRAM'),
+--     CONSTRAINT ck_ctkm_hinh_thuc
+--         CHECK (hinh_thuc_uu_dai = 'GIAM_PHAN_TRAM'),
 
-    CONSTRAINT ck_ctkm_muc_giam
-        CHECK (
-            muc_giam_phan_tram > 0
-            AND muc_giam_phan_tram <= 100
-        ),
+--     CONSTRAINT ck_ctkm_muc_giam
+--         CHECK (
+--             muc_giam_phan_tram > 0
+--             AND muc_giam_phan_tram <= 100
+--         ),
 
-    CONSTRAINT ck_ctkm_trang_thai
-        CHECK (
-            trang_thai IN (
-                'SAP_DIEN_RA',
-                'DANG_DIEN_RA',
-                'KET_THUC',
-                'HUY'
-            )
-        )
-);
+--     CONSTRAINT ck_ctkm_trang_thai
+--         CHECK (
+--             trang_thai IN (
+--                 'SAP_DIEN_RA',
+--                 'DANG_DIEN_RA',
+--                 'KET_THUC',
+--                 'HUY'
+--             )
+--         )
+-- );
 
--- 2. Bảng liên kết CTKM với sản phẩm
-CREATE TABLE IF NOT EXISTS chi_tiet_ctkm (
-    ma_ctkm VARCHAR(30) NOT NULL,
-    ma_san_pham VARCHAR(20) NOT NULL,
+-- -- 2. Bảng liên kết CTKM với sản phẩm
+-- CREATE TABLE IF NOT EXISTS chi_tiet_ctkm (
+--     ma_ctkm VARCHAR(30) NOT NULL,
+--     ma_san_pham VARCHAR(20) NOT NULL,
 
-    CONSTRAINT pk_chi_tiet_ctkm
-        PRIMARY KEY (ma_ctkm, ma_san_pham),
+--     CONSTRAINT pk_chi_tiet_ctkm
+--         PRIMARY KEY (ma_ctkm, ma_san_pham),
 
-    CONSTRAINT fk_chi_tiet_ctkm_ctkm
-        FOREIGN KEY (ma_ctkm)
-        REFERENCES chuong_trinh_khuyen_mai(ma_ctkm)
-        ON DELETE CASCADE,
+--     CONSTRAINT fk_chi_tiet_ctkm_ctkm
+--         FOREIGN KEY (ma_ctkm)
+--         REFERENCES chuong_trinh_khuyen_mai(ma_ctkm)
+--         ON DELETE CASCADE,
 
-    CONSTRAINT fk_chi_tiet_ctkm_san_pham
-        FOREIGN KEY (ma_san_pham)
-        REFERENCES san_pham(ma_san_pham)
-);
+--     CONSTRAINT fk_chi_tiet_ctkm_san_pham
+--         FOREIGN KEY (ma_san_pham)
+--         REFERENCES san_pham(ma_san_pham)
+-- );
 
 
 
@@ -640,7 +637,7 @@ CREATE TABLE lich_su_tieu_thu (
         ),
 
     ma_don_hang VARCHAR(50) NOT NULL,
-    ma_ctkm VARCHAR(30),
+    -- ma_ctkm VARCHAR(30),
     ma_san_pham VARCHAR(20) NOT NULL,
         -- Đơn đã giao được backend ghi theo luồng bán hàng.
     ngay_ban DATE NOT NULL,
@@ -654,8 +651,8 @@ CREATE TABLE lich_su_tieu_thu (
         CHECK (so_luong_ban > 0),
 
     -- Đơn giá trước giảm của một sản phẩm.
-    gia_goc NUMERIC(15, 2)
-        CHECK (gia_goc >= 0),
+    don_gia NUMERIC(15, 2)
+        CHECK (don_gia >= 0),
 
     -- Ví dụ: 0.10 tương ứng giảm 10%.
     muc_giam_gia NUMERIC(5, 4) NOT NULL
@@ -664,18 +661,18 @@ CREATE TABLE lich_su_tieu_thu (
             muc_giam_gia BETWEEN 0 AND 1
         ),
 
-    -- Đơn giá của một sản phẩm sau giảm.
-    gia_ban_sau_giam NUMERIC(15, 2)
-        CHECK (gia_ban_sau_giam >= 0),
+    -- -- Đơn giá của một sản phẩm sau giảm.
+    -- gia_ban_sau_giam NUMERIC(15, 2)
+    --     CHECK (gia_ban_sau_giam >= 0),
 
-    co_khuyen_mai BOOLEAN NOT NULL
-        DEFAULT FALSE,
+    -- co_khuyen_mai BOOLEAN NOT NULL
+    --     DEFAULT FALSE,
 
-    chuong_trinh_km VARCHAR(150),
+    -- chuong_trinh_km VARCHAR(150),
 
-    kenh_ban_hang VARCHAR(50),
+    -- kenh_ban_hang VARCHAR(50),
 
-    ma_ngay_le VARCHAR(20),
+    -- ma_ngay_le VARCHAR(20),
 
     trang_thai_don_hang VARCHAR(30) NOT NULL
         DEFAULT 'CHO_GIAO_HANG'
@@ -702,30 +699,30 @@ CREATE TABLE lich_su_tieu_thu (
     FOREIGN KEY (ma_san_pham)
         REFERENCES san_pham(ma_san_pham),
 
-    FOREIGN KEY (ma_ngay_le)
-        REFERENCES ngay_le(ma_ngay_le)
-        ON DELETE SET NULL,
-    CONSTRAINT fk_lstt_ctkm
-    FOREIGN KEY (ma_ctkm)
-    REFERENCES chuong_trinh_khuyen_mai(ma_ctkm)
-    ON DELETE RESTRICT,
+    -- FOREIGN KEY (ma_ngay_le)
+    --     REFERENCES ngay_le(ma_ngay_le)
+    --     ON DELETE SET NULL,
+    -- CONSTRAINT fk_lstt_ctkm
+    -- FOREIGN KEY (ma_ctkm)
+    -- REFERENCES chuong_trinh_khuyen_mai(ma_ctkm)
+    -- ON DELETE RESTRICT,
     UNIQUE (
         ma_don_hang,
         ma_san_pham
     )
 );
 
-CREATE INDEX IF NOT EXISTS ix_ctkm_thoi_gian
-ON chuong_trinh_khuyen_mai (
-    ngay_bat_dau,
-    ngay_ket_thuc
-);
+-- CREATE INDEX IF NOT EXISTS ix_ctkm_thoi_gian
+-- ON chuong_trinh_khuyen_mai (
+--     ngay_bat_dau,
+--     ngay_ket_thuc
+-- );
 
-CREATE INDEX IF NOT EXISTS ix_chi_tiet_ctkm_san_pham
-ON chi_tiet_ctkm (ma_san_pham);
+-- CREATE INDEX IF NOT EXISTS ix_chi_tiet_ctkm_san_pham
+-- ON chi_tiet_ctkm (ma_san_pham);
 
-CREATE INDEX IF NOT EXISTS ix_lstt_ctkm
-ON lich_su_tieu_thu (ma_ctkm);
+-- CREATE INDEX IF NOT EXISTS ix_lstt_ctkm
+-- ON lich_su_tieu_thu (ma_ctkm);
 
 CREATE UNIQUE INDEX uq_lstt_ke_hoach_nguon
 ON lich_su_tieu_thu (ma_ke_hoach_nguon)
@@ -754,7 +751,7 @@ CREATE TABLE ke_hoach_san_xuat (
 
     ma_don_hang VARCHAR(50) NOT NULL,
 
-    ngay_ban DATE NOT NULL,
+    ngay_don_hang DATE NOT NULL,
 
     ma_san_pham VARCHAR(20) NOT NULL,
 

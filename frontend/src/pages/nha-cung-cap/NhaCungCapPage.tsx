@@ -1,38 +1,150 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import ActionIconButton from '../../components/common/ActionIconButton';
-import DataTable from '../../components/common/DataTable';
 import ReasonConfirmDialog from '../../components/common/ReasonConfirmDialog';
 import { PageHeader, SummaryCard, StatusBadge, SearchInput, FilterSelect, FormDrawer, Field, ConfirmDialog,
-  LoadingState, ErrorState, Feedback, useResource, useMutation } from '../../components/common/PurchaseUI';
+  LoadingState, ErrorState, Feedback, useResource, useMutation, formatMoney } from '../../components/common/PurchaseUI';
+import { api, jsonBody } from '../../services/apiClient';
 import { navigate } from '../../routes/navigation';
-import { listSuppliers, saveSupplier, changeSupplierStatus, type SupplierInput } from '../../services/nhaCungCapService';
-import type { Supplier } from '../../services/purchaseTypes';
+import { listSuppliers, listMappings, saveMapping, saveSupplier, changeSupplierStatus, type SupplierInput } from '../../services/nhaCungCapService';
+import type { Mapping, Supplier } from '../../services/purchaseTypes';
 import './suppliers.css';
+// import './suppliers.css';
 import { downloadSupplierTemplate, exportSuppliers, readSupplierExcel, type SupplierExcelRow } from '../../services/supplierExcel';
 
 const blank = (): SupplierInput => ({ ten_ncc: '', ma_so_thue: '', nguoi_lien_he: '', so_dien_thoai: '', email: '', dia_chi: '', ghi_chu: '' });
+type MaterialDraft = {
+  name?: string;
+  price?: string;
+};
+
 export default function NhaCungCapPage() {
   const { can } = useAuth();
   const resource = useResource(listSuppliers);
+  const canViewPrices = can('NGUYEN_LIEU_NCC_VIEW');
+  const canRenameMaterials = canViewPrices && can('nguyen_lieu:SUA');
+  const canEditPrices = canViewPrices && can('NGUYEN_LIEU_NCC_UPDATE');
+  const mappingResource = useResource(
+    () => canViewPrices ? listMappings() : Promise.resolve([]),
+    [canViewPrices],
+  );
   const mutation = useMutation();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [form, setForm] = useState<SupplierInput>(blank);
+  const [materialDrafts, setMaterialDrafts] = useState<Record<string, MaterialDraft>>({});
   const [confirm, setConfirm] = useState<Supplier | null>(null);
   const excelInput = useRef<HTMLInputElement>(null);
   const rows = useMemo(() => (resource.data ?? []).filter(r => (!status || r.trang_thai === status) &&
     ([r.ma_ncc, r.ten_ncc, r.so_dien_thoai].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())) ||
       Boolean(r.ma_so_thue?.includes(search.trim().replace(/-/g, ''))))), [resource.data, status, search]);
+  const mappingsBySupplier = useMemo(() => {
+    const grouped = new Map<string, NonNullable<typeof mappingResource.data>>();
+    for (const mapping of mappingResource.data ?? []) {
+      const supplierMappings = grouped.get(mapping.ma_ncc) ?? [];
+      supplierMappings.push(mapping);
+      grouped.set(mapping.ma_ncc, supplierMappings);
+    }
+    return grouped;
+  }, [mappingResource.data]);
+  const editingMappings = editing ? mappingsBySupplier.get(editing.ma_ncc) ?? [] : [];
+
+  const updateMaterialDraft = (mapping: Mapping, field: keyof MaterialDraft, value: string) => {
+    const id = mapping.ma_nguyen_lieu_ncc;
+    setMaterialDrafts(previous => ({ ...previous, [id]: { ...previous[id], [field]: value } }));
+  };
+
   const edit = (row?: Supplier) => {
+    setMaterialDrafts({});
     setEditing(row ?? null);
     const values = blank();
     for (const key of Object.keys(values) as (keyof SupplierInput)[]) values[key] = row?.[key] ?? '';
     setForm(values); mutation.setError(''); setOpen(true);
   };
   const update = (key: keyof SupplierInput, value: string) => setForm(f => ({ ...f, [key]: value }));
+  const saveForm = () => void mutation.run(async () => {
+    if (!can(editing ? 'NHA_CUNG_CAP_UPDATE' : 'NHA_CUNG_CAP_CREATE')) {
+      throw new Error('Bạn chưa có quyền lưu nhà cung cấp.');
+    }
+
+    const supplierInput = { ...form, ten_ncc: form.ten_ncc.trim() };
+    if (!supplierInput.ten_ncc) throw new Error('Tên nhà cung cấp không được để trống.');
+
+    const drafts = Object.entries(materialDrafts);
+    if (drafts.some(([, draft]) => draft.name !== undefined) && !canRenameMaterials) {
+      throw new Error('Bạn chưa có quyền sửa tên nguyên liệu.');
+    }
+    if (drafts.some(([, draft]) => draft.price !== undefined) && !canEditPrices) {
+      throw new Error('Bạn chưa có quyền sửa giá mua tham khảo.');
+    }
+
+    const currentMappings = editing && drafts.length
+      ? new Map((await listMappings(editing.ma_ncc)).map(mapping => [mapping.ma_nguyen_lieu_ncc, mapping]))
+      : new Map<string, Mapping>();
+    const edits = drafts.map(([id, draft]) => {
+      const mapping = currentMappings.get(id);
+      if (!mapping) throw new Error('Dữ liệu cung ứng đã thay đổi. Hãy mở lại form để tải dữ liệu mới.');
+
+      const name = draft.name?.trim();
+      const price = draft.price?.trim();
+      if (name === '') throw new Error('Tên nguyên liệu không được để trống.');
+      if (price !== undefined && (!/^\d+(?:\.\d{1,2})?$/.test(price) || !Number.isFinite(Number(price)) || Number(price) <= 0)) {
+        throw new Error(`Giá mua tham khảo của ${mapping.ten_nguyen_lieu} phải lớn hơn 0 và có tối đa hai chữ số thập phân.`);
+      }
+      return { mapping, name, price };
+    });
+
+    const saved: string[] = [];
+    try {
+      if (!editing || Object.keys(supplierInput).some(key => {
+        const field = key as keyof SupplierInput;
+        return (supplierInput[field] ?? '') !== (editing[field] ?? '');
+      })) {
+        const updated = await saveSupplier(supplierInput, editing?.ma_ncc);
+        if (editing) setEditing(updated);
+        saved.push('thông tin nhà cung cấp');
+      }
+
+      for (const { mapping, name, price } of edits) {
+        if (name !== undefined && name !== mapping.ten_nguyen_lieu) {
+          const updated = await api<{ ten_nguyen_lieu: string }>(
+            `/nguyen-lieu/${encodeURIComponent(mapping.ma_nguyen_lieu)}`,
+            { method: 'PUT', body: jsonBody({ ten_nguyen_lieu: name }) },
+          );
+          if (updated.ten_nguyen_lieu !== name) {
+            throw new Error(`Không xác nhận được tên đã lưu cho nguyên liệu ${mapping.ma_nguyen_lieu}.`);
+          }
+          saved.push(`tên nguyên liệu ${mapping.ma_nguyen_lieu}`);
+        }
+        if (price !== undefined && Number(price) !== Number(mapping.don_gia_nguyen_lieu)) {
+          await saveMapping({
+            don_gia_nguyen_lieu: price,
+            so_luong_ton_kho: String(mapping.so_luong_ton_kho),
+            so_luong_book: String(mapping.so_luong_book),
+            so_luong_xuat: String(mapping.so_luong_xuat),
+            lead_time_ngay: Number(mapping.lead_time_ngay),
+            ty_le_chat_luong_dat: String(mapping.ty_le_chat_luong_dat),
+            ty_le_giao_dung_han: String(mapping.ty_le_giao_dung_han),
+            ty_le_giao_du: String(mapping.ty_le_giao_du),
+          }, mapping.ma_nguyen_lieu_ncc);
+          saved.push(`giá mua ${mapping.ma_nguyen_lieu}`);
+        }
+      }
+
+      setOpen(false);
+      mutation.setSuccess(saved.length ? 'Đã lưu nhà cung cấp.' : 'Không có thay đổi cần lưu.');
+    } catch (error) {
+      if (!saved.length) throw error;
+      const message = error instanceof Error ? error.message : 'Không thể lưu phần còn lại.';
+      throw new Error(`Đã lưu ${saved.join(', ')}. ${message}`);
+    } finally {
+      resource.refetch();
+      if (drafts.length) mappingResource.refetch();
+    }
+  });
+
   const changeStatus = (reason?: { ly_do_id: string; ghi_chu: string | null }) => void mutation.run(async () => {
     if (!confirm || !can('NHA_CUNG_CAP_CONFIRM')) throw new Error('Bạn chưa có quyền đổi trạng thái.');
     await changeSupplierStatus(confirm.ma_ncc, confirm.trang_thai === 'DANG_HOAT_DONG' ? 'NGUNG_HOAT_DONG' : 'DANG_HOAT_DONG', reason, confirm.trang_thai);
@@ -97,30 +209,90 @@ export default function NhaCungCapPage() {
         <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={[
           { value: '', label: 'Tất cả' }, { value: 'DANG_HOAT_DONG', label: 'Đang hoạt động' }, { value: 'NGUNG_HOAT_DONG', label: 'Ngừng hoạt động' }]} />
       </div>
-      {resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={resource.error} retry={resource.refetch} /> :
-        <DataTable rows={rows} rowKey={r => r.ma_ncc} columns={[
-          { key: 'id', label: 'Mã NCC', render: r => <a className="supplier-detail-link" href={`#/nha-cung-cap/${encodeURIComponent(r.ma_ncc)}`}>{r.ma_ncc}</a> },
-          { key: 'name', label: 'Tên nhà cung cấp', render: r => <a className="supplier-detail-link" href={`#/nha-cung-cap/${encodeURIComponent(r.ma_ncc)}`}>{r.ten_ncc}</a> },
-          { key: 'tax', label: 'Mã số thuế', render: r => r.ma_so_thue || '—' },
-          { key: 'contact', label: 'Người liên hệ', render: r => r.nguoi_lien_he || '—' },
-          { key: 'phone', label: 'Số điện thoại', render: r => r.so_dien_thoai || '—' },
-          { key: 'address', label: 'Địa chỉ', render: r => <span className="supplier-address">{r.dia_chi || '—'}</span> },
-          { key: 'status', label: 'Trạng thái', render: r => <StatusBadge status={r.trang_thai} /> },
-          { key: 'actions', label: 'Thao tác', render: r => <div className="pm-actions">
-            <ActionIconButton action="view" label="Xem chi tiết" onClick={() => navigate(`/nha-cung-cap/${r.ma_ncc}`)} />
-            {can('NHA_CUNG_CAP_UPDATE') && <ActionIconButton action="edit" label="Chỉnh sửa" onClick={() => edit(r)} />}
-            {can('NHA_CUNG_CAP_CONFIRM') && <ActionIconButton action="status" label="Đổi trạng thái" onClick={() => { mutation.setError(''); setConfirm(r); }} />}
-          </div> },
-        ]} />}
+      {resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={resource.error} retry={resource.refetch} /> : (
+        <div className="supplier-list-scroll" role="region" aria-label="Danh sách nhà cung cấp" tabIndex={0}>
+          <table className="supplier-list-table" aria-label="Danh sách nhà cung cấp">
+            <thead>
+              <tr>
+                <th scope="col">Mã NCC</th>
+                <th scope="col">Tên nhà cung cấp</th>
+                <th scope="col">Mã số thuế</th>
+                <th scope="col">Nguyên liệu cung ứng</th>
+                <th scope="col" className="supplier-list-price">Giá mua tham khảo</th>
+                <th scope="col">Người liên hệ</th>
+                <th scope="col">Số điện thoại</th>
+                <th scope="col">Địa chỉ</th>
+                <th scope="col" className="supplier-list-centered">Trạng thái</th>
+                <th scope="col" className="supplier-list-centered">Thao tác</th>
+              </tr>
+            </thead>
+            {rows.length === 0 && (
+              <tbody><tr><td colSpan={10}>Không có nhà cung cấp phù hợp.</td></tr></tbody>
+            )}
+            {rows.map(row => {
+              const materialMessage = !canViewPrices ? 'Không có quyền xem giá'
+                : mappingResource.loading ? 'Đang tải…'
+                : mappingResource.error ? 'Không tải được giá'
+                : 'Chưa khai báo';
+              const mappings = canViewPrices && !mappingResource.loading && !mappingResource.error
+                ? mappingsBySupplier.get(row.ma_ncc) ?? []
+                : [];
+              const materialRows = mappings.length ? mappings : [null];
+              const rowSpan = materialRows.length;
+              const detailHref = `#/nha-cung-cap/${encodeURIComponent(row.ma_ncc)}`;
+
+              return (
+                <tbody key={row.ma_ncc}>
+                  {materialRows.map((mapping, index) => (
+                    <tr key={mapping?.ma_nguyen_lieu_ncc ?? row.ma_ncc}>
+                      {index === 0 && <>
+                        <th scope="rowgroup" rowSpan={rowSpan}>
+                          <a className="supplier-detail-link" href={detailHref}>{row.ma_ncc}</a>
+                        </th>
+                        <td rowSpan={rowSpan}>
+                          <a className="supplier-detail-link" href={detailHref}>{row.ten_ncc}</a>
+                        </td>
+                        <td rowSpan={rowSpan}>{row.ma_so_thue || '—'}</td>
+                      </>}
+                      <td className="supplier-list-material">{mapping ? mapping.ten_nguyen_lieu : materialMessage}</td>
+                      <td className="supplier-list-material supplier-list-price">
+                        {mapping ? `${formatMoney(mapping.don_gia_nguyen_lieu)}/kg` : '—'}
+                      </td>
+                      {index === 0 && <>
+                        <td rowSpan={rowSpan}>{row.nguoi_lien_he || '—'}</td>
+                        <td rowSpan={rowSpan}>{row.so_dien_thoai || '—'}</td>
+                        <td rowSpan={rowSpan} className="supplier-list-address">{row.dia_chi || '—'}</td>
+                        <td rowSpan={rowSpan} className="supplier-list-centered">
+                          <StatusBadge status={row.trang_thai} />
+                        </td>
+                        <td rowSpan={rowSpan} className="supplier-list-centered">
+                          <div className="pm-actions">
+                            <ActionIconButton action="view" label="Xem chi tiết" onClick={() => navigate(`/nha-cung-cap/${row.ma_ncc}`)} />
+                            {can('NHA_CUNG_CAP_UPDATE') && (
+                              <ActionIconButton action="edit" label="Chỉnh sửa" onClick={() => edit(row)} />
+                            )}
+                            {can('NHA_CUNG_CAP_CONFIRM') && (
+                              <ActionIconButton action="status" label="Đổi trạng thái" onClick={() => { mutation.setError(''); setConfirm(row); }} />
+                            )}
+                          </div>
+                        </td>
+                      </>}
+                    </tr>
+                  ))}
+                </tbody>
+              );
+            })}
+          </table>
+        </div>
+      )}
     </section>
     <FormDrawer open={open} className="supplier-form-dialog" title={editing ? 'Chỉnh sửa nhà cung cấp' : 'Thêm nhà cung cấp'} busy={mutation.busy}
       onClose={() => setOpen(false)} footer={<><button className="pm-btn" disabled={mutation.busy} onClick={() => setOpen(false)}>Hủy</button>
         <button className="pm-btn primary" type="submit" form="supplier-form" disabled={mutation.busy || !can(editing ? 'NHA_CUNG_CAP_UPDATE' : 'NHA_CUNG_CAP_CREATE')}>Lưu nhà cung cấp</button></>}>
-      <form id="supplier-form" className="pm-form supplier-form" onSubmit={e => { e.preventDefault(); void mutation.run(async () => {
-        if (!can(editing ? 'NHA_CUNG_CAP_UPDATE' : 'NHA_CUNG_CAP_CREATE')) throw new Error('Bạn chưa có quyền lưu nhà cung cấp.');
-        if (!form.ten_ncc.trim()) throw new Error('Tên nhà cung cấp không được để trống.');
-        await saveSupplier({ ...form, ten_ncc: form.ten_ncc.trim() }, editing?.ma_ncc); setOpen(false); resource.refetch();
-      }); }}>
+      <form id="supplier-form" className="pm-form supplier-form" onSubmit={event => {
+        event.preventDefault();
+        if (!mutation.busy) saveForm();
+      }}>
         <div className="pm-form-grid">
           <Field label="Mã NCC"><input readOnly value={editing?.ma_ncc ?? 'Tự động sinh khi lưu'} /></Field>
           <Field label="Trạng thái"><input readOnly value={editing?.trang_thai === 'NGUNG_HOAT_DONG' ? 'Ngừng hoạt động' : 'Đang hoạt động'} /></Field>
@@ -130,6 +302,62 @@ export default function NhaCungCapPage() {
           <Field label="Số điện thoại"><input type="tel" maxLength={30} value={form.so_dien_thoai ?? ''} onChange={e => update('so_dien_thoai', e.target.value)} /></Field>
           <Field label="Email"><input type="email" maxLength={254} value={form.email ?? ''} onChange={e => update('email', e.target.value)} /></Field>
           <div className="supplier-form-wide"><Field label="Địa chỉ"><textarea rows={2} maxLength={500} value={form.dia_chi ?? ''} onChange={e => update('dia_chi', e.target.value)} /></Field></div>
+          {editing && canViewPrices && (
+            <section className="supplier-form-wide supplier-material-editor" aria-labelledby="supplier-material-heading">
+              <h3 id="supplier-material-heading">Nguyên liệu cung ứng</h3>
+              {mappingResource.loading ? <LoadingState /> : mappingResource.error ? (
+                <ErrorState message={mappingResource.error} retry={mappingResource.refetch} />
+              ) : editingMappings.length ? (
+                <>
+                  {canRenameMaterials && <p className="supplier-material-editor-note">Đổi tên sẽ cập nhật tên nguyên liệu trong toàn hệ thống.</p>}
+                  <table>
+                    <thead>
+                      <tr><th scope="col">Tên nguyên liệu</th><th scope="col">Giá mua tham khảo</th></tr>
+                    </thead>
+                    <tbody>
+                      {editingMappings.map(mapping => {
+                        const draft = materialDrafts[mapping.ma_nguyen_lieu_ncc];
+                        const unit = mapping.don_vi_do_luong.toLowerCase() === 'g' ? 'kg' : mapping.don_vi_do_luong;
+                        return (
+                          <tr key={mapping.ma_nguyen_lieu_ncc}>
+                            <td>
+                              {canRenameMaterials ? (
+                                <input
+                                  aria-label={`Tên nguyên liệu ${mapping.ma_nguyen_lieu}`}
+                                  value={draft?.name ?? mapping.ten_nguyen_lieu}
+                                  onChange={event => updateMaterialDraft(mapping, 'name', event.target.value)}
+                                  required
+                                  disabled={mutation.busy}
+                                />
+                              ) : mapping.ten_nguyen_lieu}
+                              <span className="supplier-material-editor-meta">{mapping.ma_nguyen_lieu}</span>
+                            </td>
+                            <td>
+                              {canEditPrices ? (
+                                <>
+                                  <input
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    aria-label={`Giá mua tham khảo của ${mapping.ma_nguyen_lieu} (VND/${unit})`}
+                                    value={draft?.price ?? String(mapping.don_gia_nguyen_lieu)}
+                                    onChange={event => updateMaterialDraft(mapping, 'price', event.target.value)}
+                                    required
+                                    disabled={mutation.busy}
+                                  />
+                                  <span className="supplier-material-editor-meta">VND/{unit}</span>
+                                </>
+                              ) : `${formatMoney(mapping.don_gia_nguyen_lieu)}/${unit}`}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </>
+              ) : <p className="supplier-material-editor-note">Nhà cung cấp này chưa có nguyên liệu cung ứng.</p>}
+            </section>
+          )}
           <div className="supplier-form-wide"><Field label="Ghi chú"><textarea rows={3} maxLength={2000} value={form.ghi_chu ?? ''} onChange={e => update('ghi_chu', e.target.value)} /></Field></div>
         </div>
         <p className="pm-help">Thay đổi trạng thái bằng thao tác riêng trong danh sách.</p><Feedback error={mutation.error} success="" />

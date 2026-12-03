@@ -1750,11 +1750,10 @@ export default function DashboardBase({
               </button>
               <button
                 type="button"
-                className="dashboard-notif-btn"
-                title="Tải lại quyền truy cập"
-                aria-label="Tải lại quyền truy cập"
-                disabled={permissionLoading}
-                onClick={refreshPermissions}
+                className="dashboard-topbar-refresh"
+                title="Làm mới trang"
+                aria-label="Làm mới trang"
+                onClick={() => window.location.reload()}
               >
                 <ReloadOutlined
                   spin={permissionLoading}
