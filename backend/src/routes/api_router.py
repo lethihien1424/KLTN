@@ -1,6 +1,6 @@
 ###D:\KLTN\KLTN\backend\src\routes\api_router.py
 from fastapi import APIRouter
-from src.routes.rbac_routes import router as rbac_router
+# from src.routes.rbac_routes import router as rbac_router
 from src.routes.auth_routes import router as auth_router
 from src.routes.password_reset_routes import router as password_reset_router
 from src.routes.tai_khoan_routes import router as tai_khoan_router
@@ -26,7 +26,7 @@ from src.routes.don_mua_routes import router as don_mua_router, receipt_router a
 
 api_router = APIRouter(prefix="/api")
 for router in (
-    rbac_router,
+    # rbac_router,
     auth_router,
     password_reset_router,
     tai_khoan_router,

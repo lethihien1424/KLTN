@@ -1,4 +1,4 @@
-## D:\KLTN\KLTN\backend\src\core\permission_catalog.py
+##D:\KLTN_final1\KLTN\backend\src\core\permission_catalog.py
 from typing import Final
 
 
