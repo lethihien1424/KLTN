@@ -1,0 +1,262 @@
+MILANO COFFEE - RENDER FREE + NEON FREE
+
+TRẠNG THÁI
+Chỉ ghi “online” khi đã mở URL thật và kiểm thử. Không suy ra URL từ tên dịch vụ.
+Báo cáo cục bộ ở deployment/reports/; dump ở deployment/backups/ (đã ignore Git).
+Không tạo Render Postgres, persistent disk, cron hay dịch vụ trả phí.
+Không nâng cấp khi gặp giới hạn miễn phí. Không cấu hình ping để tránh backend ngủ.
+
+1. CẤU TRÚC VÀ CẤU HÌNH
+Frontend: frontend/, React/Vite; npm ci && npm run build; output frontend/dist.
+Backend: backend/, Python 3.11/FastAPI/Prophet; tái sử dụng backend/Dockerfile.
+Docker CMD chạy 0.0.0.0:${PORT:-8000}, 1 Uvicorn worker, không reload.
+Blueprint: render.yaml; một Web Service plan: free, một Static Site (miễn phí).
+SPA: rewrite /* về /index.html. VITE_API_URL là HTTPS URL backend, KHÔNG thêm /api.
+Đổi VITE_API_URL phải build lại frontend; biến VITE_* công khai, không chứa secret.
+Health: GET /api/v1/health, thực hiện SELECT 1 và trả database=connected.
+CORS_ORIGINS: chính xác HTTPS URL frontend, không dấu / cuối; nhiều origin phân cách dấu phẩy.
+APP_LIFESPAN=off: giống docker-compose.history-deploy.yml, tránh tự DDL/seeding dữ liệu đã migrate.
+FORECAST_MAX_WORKERS=1: chạy cùng job Prophet nối tiếp trong một thread để tránh sao chép
+pandas/Prophet sang process con. Giữ nguyên mô hình, 1000 samples và backtesting.
+OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=1 để tránh tăng thread trên instance nhỏ.
+Các file Docker Compose/Caddy của phương án VPS cũ không dùng trong phương án Render.
+
+2. QUYỀN TRUY CẬP VÀ BÍ MẬT
+Kết nối Render và Neon thuộc tài khoản của chủ đồ án để tạo tài nguyên và xem log.
+Render cần quyền truy cập GitHub repo https://github.com/lethihien1424/KLTN.
+Không gửi mật khẩu, DATABASE_URL hay API token trong chat; nhập ở dashboard/secret env.
+Hai file .env và backend/.env đã được bỏ theo dõi trong index, vẫn giữ nguyên trên máy.
+Cần commit thay đổi này trước khi push. Lệnh tái hiện khi cần:
+  git rm --cached -- .env backend/.env
+Lệnh trên giữ nguyên file trên máy. Commit việc bỏ theo dõi cùng cấu hình triển khai.
+Nếu secret từng có trên remote, đổi secret đó; xóa tracking không xóa lịch sử Git.
+Không commit file .env thật hoặc dump. backend/.dockerignore loại .env khỏi build context.
+
+3. NEON FREE VÀ KIỂM TRA TRƯỚC KHÔI PHỤC
+Tạo project gói Free, cùng vùng gần Render nếu có, PostgreSQL >= 16 (nguồn 16).
+Chọn database mới TRỐNG. Dùng endpoint DIRECT (không -pooler) cho pg_restore.
+Lấy connection string Neon, giữ sslmode=require và channel_binding nếu Neon cung cấp.
+DATABASE_URL backend có thể dùng endpoint pooled; audit/restore dùng direct.
+backend/src/core/database.py chuẩn hóa postgres:// hoặc postgresql:// sang psycopg2,
+không loại query SSL. Không in DSN ra log.
+Nếu thao tác bằng CLI cục bộ, lưu DATABASE_URL direct trong deployment/neon.local.env,
+file này đã ignore Git. Giới hạn quyền đọc file trên máy.
+Chạy audit_database.py --neon bằng môi trường chứa URL để xác nhận SSL, phiên bản,
+quyền CREATE trên public, extension và database chưa có bảng nghiệp vụ.
+Chỉ khôi phục khi đích trống, đủ dung lượng quota Free và extension tương thích.
+Không dùng --clean, --create hoặc khôi phục chồng lên database đang dùng.
+
+4. BACKUP NGUỒN (WINDOWS POWERSHELL, TỪ THƯ MỤC GỐC REPO)
+Xác nhận database thực tế từ engine.url của backend, chỉ in host/db/version/size.
+Nguồn đã xác định: backend milano_backend -> postgres:5432/milano_coffee.
+Postgres container: milano_postgres. Không thay backend/.env và không sửa database nguồn.
+Chạy audit trước và sau backup, so sánh số dòng, schema, migration và sequence.
+Dùng pg_dump bên trong container Postgres 16 để tránh redirect nhị phân PowerShell:
+  docker.exe exec milano_postgres sh -c 'pg_dump -w -Fc --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/milano-render.dump'
+  docker.exe cp milano_postgres:/tmp/milano-render.dump deployment/backups/TEN-MOI.dump
+  Get-FileHash -Algorithm SHA256 deployment/backups/TEN-MOI.dump
+Không ghi đè backup cũ. Hạn chế thao tác ghi qua ứng dụng trong lúc đối chiếu.
+Audit chạy trong backend image, không import main/startup:
+  docker.exe cp deployment/audit_database.py milano_backend:/tmp/milano_audit_database.py
+  docker.exe exec -e PYTHONPATH=/app -w /app milano_backend python /tmp/milano_audit_database.py --output /tmp/source.json
+  docker.exe cp milano_backend:/tmp/source.json deployment/reports/source.json
+Sau restore, chạy audit với --neon --compare /tmp/source.json và lưu kết quả.
+Truyền Neon URL bằng docker exec --env-file deployment/neon.local.env, không đưa URL vào lệnh.
+
+5. KHÔI PHỤC VÀ MIGRATION
+Dùng pg_restore >= phiên bản pg_dump, --no-owner --no-privileges --exit-on-error
+--single-transaction vào Neon trống. Dùng PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD
+và PGSSLMODE lấy từ secret env, không đưa mật khẩu vào tham số hay log.
+Script deployment/restore_neon.ps1 thực hiện preflight, restore và đối chiếu.
+  powershell -File deployment/restore_neon.ps1 -DumpFile deployment/backups/TEN-MOI.dump -Baseline deployment/reports/source-before.json -ExpectedSha256 SHA256-CUA-DUMP
+Dừng ngay nếu restore lỗi. Không tự xóa dữ liệu để thử lại.
+Repo dùng SQL migration trong database/init/migrations và database/migrations;
+backend/alembic.ini rỗng, không có Alembic chain có thể chạy an toàn.
+schema_migrations lưu MỘT PHẦN lịch sử; không được suy luận thiếu version = thiếu schema.
+Đối chiếu ledger VÀ cột/constraint/trigger/function đã restore với SQL tương ứng.
+Chỉ áp dụng đúng migration còn thiếu, theo thứ tự và kiểm tra bảo toàn dữ liệu;
+không replay toàn bộ init/02_import_dl.sql hoặc migration trên dữ liệu đã đầy đủ.
+Kiểm tra cả serial/identity và ID chuỗi sinh bằng function/trigger dùng sequence.
+Không gọi nextval thử trên nguồn. Nếu sequence đích bị lùi so với ID lớn nhất,
+chỉ sửa sequence ĐÍCH sau khi xác định chính xác quan hệ generator với bảng/prefix.
+Audit gồm giá trị sequence, next_value dự kiến, max ID suffix, function và trigger.
+So sánh mọi bảng, đặc biệt lịch sử tiêu thụ, sản phẩm, nguyên liệu, công thức/BOM,
+nhà cung cấp, đề xuất nhập, đơn mua và chi tiết chứng từ. Không chỉ so tổng số bảng.
+
+6. TẠO HAI DỊCH VỤ RENDER
+Import Blueprint render.yaml từ repo đã được cập nhật, hoặc tạo thủ công như sau.
+Backend: New Web Service -> Docker; Root Directory backend; Dockerfile ./Dockerfile;
+region Singapore nếu còn Free; Instance Type Free; health /api/v1/health.
+Không dùng pre-deploy command (không dựa vào tính năng trả phí để migrate).
+Biến môi trường theo render.yaml: DATABASE_URL (Neon + SSL), DB_PASSWORD rỗng,
+JWT_SECRET_KEY mới do Render generate, CORS_ORIGINS, APP_LIFESPAN=off,
+FORECAST_MAX_WORKERS=1 và các biến giới hạn thread.
+SMTP_* rỗng là chủ ý: Render Free chặn SMTP 25/465/587; không kiểm thử OTP thành công
+hoặc nâng gói trả phí. Nếu cần email phải bàn giao riêng giải pháp HTTP miễn phí.
+Frontend: New Static Site; Root Directory frontend; Build npm ci && npm run build;
+Publish Directory dist; VITE_API_URL=URL HTTPS backend thật; rewrite /* -> /index.html.
+Sau khi Render cấp URL frontend thật, cập nhật CORS_ORIGINS backend rồi redeploy.
+Cả hai dùng HTTPS mặc định *.onrender.com; không cần mua tên miền.
+Blueprint không tự nội suy URL. Nhập/cập nhật đúng URL thực tế, không đoán hostname.
+
+7. KIỂM THỬ VÀ HIỆU NĂNG
+Chạy build frontend và Docker build backend trước; kiểm tra PORT tùy chỉnh và health.
+Chạy container 512 MiB, không swap, 1 CPU để phát hiện rủi ro Prophet trước khi lên host.
+Đây chỉ là thử cục bộ, KHÔNG thay cho benchmark trên Render.
+Trên link thật: mở / và đường dẫn SPA con trực tiếp; health; preflight CORS;
+đăng nhập bằng tài khoản demo; xem bán hàng; dự báo tuần; mở lại lịch sử;
+xem nhu cầu nguyên liệu; tạo đề xuất mua bằng dữ liệu demo trên Neon, không trên nguồn.
+Ghi rõ sản phẩm, số tuần, thời gian phản hồi, RSS/metric/log, OOM/restart nếu có.
+Không giảm mẫu, bỏ backtesting, đổi thuật toán hoặc đổi nghiệp vụ để vượt giới hạn.
+Nếu vượt RAM: kiểm tra concurrency/thread và chạy lại cùng workload; nếu vẫn vượt,
+báo Free không đáp ứng workload đó, không tự nâng gói.
+Sau khi không có request >=15 phút, mở lại health và website; ghi thời gian cold start
+và xác nhận lịch sử/dữ liệu vẫn ở Neon. Không ping trong thời gian thử ngủ.
+Render Free có quota giờ/bandwidth/build; Neon Free có quota lưu trữ/compute/egress.
+Kiểm tra quota hiện hành trong tài khoản trước tạo và sau thử; không bật trả phí.
+
+8. TRIỂN KHAI LẠI
+Sao lưu Neon trước thay đổi schema. Push code không có secret -> Render deploy.
+Nếu thay VITE_API_URL, build/redeploy Static Site. Nếu đổi frontend URL, cập nhật CORS.
+Kiểm tra health, login và forecast/history sau mỗi deploy; không reset database.
+Bàn giao: URL frontend thật, URL health thật, báo cáo đối chiếu nguồn/đích,
+ledger migration, sequence và kết quả Prophet/cold start TRÊN HOST.
+Nếu thiếu quyền tài khoản, ghi rõ bước còn chờ và trạng thái CHƯA ONLINE.
+
+TÀI LIỆU CHÍNH THỨC
+https://render.com/docs/blueprint-spec
+https://render.com/docs/free
+https://render.com/docs/deploy-docker
+https://render.com/docs/redirects-rewrites
+https://neon.com/docs/import/migrate-from-postgres
+https://neon.com/docs/connect/connect-securely
+https://neon.com/docs/introduction/plans
+KẾT QUẢ CHUẨN BỊ CỤC BỘ (KHÔNG PHẢI KẾT QUẢ HOST)
+Đã build frontend với API HTTPS mẫu .invalid và build backend Docker thành công.
+render.yaml qua kiểm tra cú pháp YAML và kiểm tra chỉ có backend free + static site.
+Đã bỏ theo dõi .env/backend/.env khỏi Git, giữ nguyên file trên máy.
+Backup 20261205-151333: 41 bảng, 20 sequence, 11 version schema_migrations.
+Dump milano-render-20261205-151333.dump, SHA256:
+658CE0C4E96B0C1329CDEAF30ED71C41F1205946B28D71D932F580D30C7E6C9E
+Restore thử: mọi số dòng, migration, sequence và max ID suffix khớp baseline dump.
+Có 14 CHECK constraint được PostgreSQL viết lại cast mảng varchar->text sau restore;
+audit so sánh tương đương chỉ cho mẫu literal này, giữ bản raw để review.
+20 default sinh ID chuỗi đã kiểm tra next_value/prefix/collision và đều an toàn.
+Không cần gọi nextval hoặc setval trên nguồn.
+
+Phát hiện thiếu lich_su_tieu_thu.don_gia trên nguồn so với model/init hiện tại,
+gây HTTP 500 khi xem bán hàng. Migration MỚI còn thiếu trên đích:
+  database/migrations/20261205_sales_unit_price.sql
+Chỉ áp dụng trên clone/Neon, sau đối chiếu restore. Migration thêm cột nullable,
+copy giá gốc gia_goc (đúng nghĩa đơn giá trước giảm trong init hiện tại), giữ mọi
+cột legacy, kiểm tra hash mọi cột cũ + số dòng trong cùng transaction trước commit.
+Không suy ra đơn giá từ giá hiện tại của sản phẩm và không sửa lượng bán/dự báo.
+restore_neon.ps1 chỉ áp dụng migration này khi thấy thiếu cột, không replay migration cũ.
+Sau migrate lưu neon-ready.json riêng; số dòng schema_migrations tăng 1 là có chủ ý.
+Báo cáo raw restore neon-restored.json vẫn đối chiếu đúng baseline trước migration.
+
+Benchmark cục bộ đầu tiên: 512 MiB RAM, không swap, 1 CPU, 1 forecast worker,
+7 sản phẩm, 5 tuần, lịch sử 30/12/2024–22/11/2026.
+HTTP forecast 9,771 giây; memory.peak 246738944 byte (~235,3 MiB); OOM=0.
+Health/login/bán hàng/forecast/mở lại lịch sử/nhu cầu/BOM detail đều HTTP 200.
+Báo cáo deployment/reports/local-smoke.json; kết quả này KHÔNG khẳng định Render chạy được.
+Cần chụp backup và baseline mới ngay trước lần chuyển thật nếu nguồn tiếp tục thay đổi.
+
+CÔNG CỤ KIỂM THỬ HOST
+  deployment/smoke_demo.py --base-url https://BACKEND-THAT.onrender.com --weeks 5 --create-proposal --report /tmp/host-smoke.json
+Truyền DEMO_USERNAME/DEMO_PASSWORD qua secret env. Không dùng --prepare-local-clone trên host.
+Để đo Render, chạy HTTP client BÊN NGOÀI host, đọc RAM/OOM từ metric/log Render;
+memory.peak trong báo cáo là RAM container CHẠY CLIENT, không phải remote host.
+--create-proposal tạo một đề xuất demo theo gợi ý NCC và lượng thiếu thực tế,
+chấp nhận chưa xác nhận theo nhánh nghiệp vụ có lý do demo; không duyệt/đặt đơn.
+Nếu không có lượng thiếu hoặc NCC, công cụ dừng thay vì tự bịa dữ liệu.
+
+CÁC FILE CỦA PHƯƠNG ÁN RENDER
+render.yaml; backend/Dockerfile; backend/.dockerignore;
+backend/src/core/config.py; backend/src/core/database.py;
+backend/src/services/forecasting/du_bao_service.py;
+frontend/.dockerignore; .gitignore;
+database/migrations/20261205_sales_unit_price.sql;
+deployment/DEPLOY.txt; deployment/audit_database.py;
+deployment/restore_neon.ps1; deployment/smoke_demo.py.
+Dockerfile.production/Caddyfile/docker-compose.production.yml từ phương án VPS cũ
+được giữ làm tùy chọn, không dùng và không tạo tài nguyên nào trong Blueprint Render.
+Neon đã được kết nối và restore theo cập nhật cuối tài liệu. Render chưa kết nối;
+chưa có URL web thật và chưa test cold start 15 phút trên Render.
+Kiểm thử cục bộ trọn luồng: dự báo LSDB0028 cho 7 sản phẩm/5 tuần mất 10,543 giây;
+đọc lại lịch sử/BOM/nhu cầu, gợi ý NCC và tạo DX0024 cho 42,35 kg NL0002 thành công.
+Đề xuất CHO_DUYET, chưa duyệt/chưa tạo đơn mua. Memory peak 253747200 byte
+(~242 MiB), OOM=0, restart count=0. Chỉ tồn tại trên clone thử nghiệm.
+Báo cáo: local-smoke-full.json, row-comparison-local.csv, clone-restored.json.
+CORS preflight từ HTTPS frontend mẫu trả đúng origin; PORT=10000 và health hoạt động.
+URL PostgreSQL/SSL/channel_binding đã kiểm tra chuyển driver mà không mất query.
+Backup manifest: deployment/reports/backup-manifest.json; restore bắt buộc kiểm checksum.
+Sau restart backend clone: health connected, LSDB0028 và DX0024 vẫn tồn tại.
+Đây là kiểm tra restart cục bộ, chưa phải thử Render ngủ sau 15 phút.
+Tổng trạng thái: deployment/reports/deployment-status.json.
+
+
+NEON CLI ĐÃ KẾT NỐI VÀ CẤU HÌNH ỨNG DỤNG
+Đã cài neon 9.15.0, đọc skill neon và neon-postgres được CLI cài vào Codex.
+Org org-muddy-glitter-67613462, project wild-silence-93429321, branch production.
+Đã xác minh org plan=free. neon config plan báo không có thay đổi, chỉ Postgres.
+Đã chạy neon init và neon deploy thành công. Connection strings nằm trong .env.local,
+được ignore cùng .neon. Không đưa DATABASE_URL vào VITE_* hoặc mã frontend.
+Giữ nguyên .env cũ; CLI ưu tiên .env khi file tồn tại nên phần kéo env đã được
+chuyển sang .env.local và khôi phục file cũ sau khi CLI hoàn tất.
+Python Settings đọc backend/.env -> .env.local ở gốc -> backend/.env.local.
+Biến môi trường tiến trình Docker/Render có ưu tiên cao nhất.
+DATABASE_URL dùng pooled cho app; DATABASE_URL_UNPOOLED dành riêng cho migration.
+Driver vẫn là SQLAlchemy + psycopg2; giữ nguyên SSL và channel_binding.
+Cả hai kết nối đã kiểm tra read-only, SSL client=true. Không dùng pg_stat_ssl
+để suy ra SSL của client qua pooler vì view đó mô tả kết nối upstream.
+Báo cáo không có URL: deployment/reports/neon-connection-check.json.
+
+Kéo lại env đúng file (không ghi đè .env cũ):
+  neon deploy --no-env-pull
+  neon env pull --service postgres --file .env.local
+Không chạy neon connection-string ra terminal/chat vì lệnh đó in chuỗi kết nối.
+Nếu mạng CLI trên Windows bị reset, chạy trong phiên PowerShell:
+  $env:NODE_OPTIONS='--dns-result-order=ipv4first'
+Công cụ skills cần Node >=22.20. Trong lần setup này dùng tạm Node 22.23.5,
+không thay bản Node 22.18.0 cài hệ thống. Các dependency ở package.json gốc
+chỉ dùng cho Neon IaC; frontend/backend vẫn giữ root directory như Blueprint.
+Render chưa kết nối: chưa có frontend/backend URL online hoặc benchmark trên Render.
+
+NEON PRODUCTION ĐÃ KHÔI PHỤC DỮ LIỆU THÀNH CÔNG
+Dùng project Free hiện có của chủ đồ án, không tạo project hay gói trả phí mới.
+Backup mới: milano-neon-20261205-161235.dump, SHA256:
+464DEAA8021DA7760868AB43411EB4FB3BC5F564EB64E489CE900C6C46F81337
+Manifest: deployment/reports/neon-transfer-manifest.json.
+Trước/sau backup nguồn khớp số dòng/schema/sequence. Database nguồn được giữ nguyên.
+Đã tạo nhánh kiểm thử từ production trống, restore và migrate trên nhánh đó trước.
+Sau khi mọi kiểm tra qua, restore vào production trống và áp dụng đúng một migration
+20261205_sales_unit_price. Nhánh kiểm thử đã xóa; .neon vẫn ghim production.
+
+Neon chạy PostgreSQL 18.7, nguồn là 16.15. Các khác biệt đã review:
+- VARCHAR literal ANY array cast được pg_restore viết lại tương đương.
+- PG18 thêm NOT NULL vào pg_constraint: kiểm tra trùng metadata is_nullable của cột.
+- pgcrypto được nguồn dùng và có trên Neon, trusted, role có quyền CREATE database.
+  PG18/pgcrypto thêm fips_mode(); chỉ chấp nhận đúng C binding upstream và xác nhận
+  function là thành viên pgcrypto. Không bỏ qua function nghiệp vụ hoặc khác biệt khác.
+Tài liệu: https://www.postgresql.org/docs/18/pgcrypto.html
+
+Đối chiếu trước migration: 41 bảng, 20 sequence, ledger và ID suffix đều khớp nguồn.
+Sau migration: mọi số dòng nghiệp vụ giữ nguyên, ledger tăng 11 -> 12 là có chủ ý;
+20 default sinh ID đã kiểm tra và an toàn. Migration kiểm hash tất cả cột sales cũ.
+Số dòng tiêu biểu: bán hàng 5105; sản phẩm 7; nguyên liệu 8; BOM 8 + 15 dòng;
+nhà cung cấp 5; đơn mua 329 + 452 dòng; phiếu nhận 324.
+CSV đầy đủ: deployment/reports/row-comparison-neon.csv.
+Báo cáo restore: neon-restored.json; sau migration: neon-ready.json;
+nhánh thử: neon-test-restored-reviewed.json và neon-test-migrated.json.
+
+Cả URL pooled/direct kết nối SSL thành công, mỗi kết nối thấy 41 bảng public.
+Đã gọi đúng controller danh sách bán hàng của app trên Neon trong transaction read-only:
+total=5105, page 5 dòng, thành công. Không đổi mật khẩu tài khoản demo.
+Báo cáo: deployment/reports/neon-app-read-check.json.
+Local Docker hiện hữu vẫn dùng postgres/milano_coffee ban đầu. Root .env.local dùng
+cho backend chạy trực tiếp; Render dùng DATABASE_URL trong dashboard như trước.
+Các file mới bổ sung: neon.ts, package.json/package-lock.json ở gốc;
+deployment/check_neon_connection.py và deployment/apply_neon_migrations.py.
+Chưa có website Render online. Còn cần quyền Render/GitHub để triển khai và kiểm thử
+login/Prophet/đề xuất mua/cold start từ URL Render thật.

@@ -1,3 +1,8 @@
 node_modules
 dist
 .git
+.env
+.env.*
+reports
+playwright-report
+test-results

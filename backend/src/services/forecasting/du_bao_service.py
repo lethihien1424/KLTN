@@ -381,7 +381,7 @@
 #         return response
 ### D:\KLTN_final1\KLTN\backend\src\services\forecasting\du_bao_service.py
 import json
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import logging
 from time import perf_counter
 
@@ -392,6 +392,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from src.core.config import settings
 
 from src.models.chi_tiet_lich_su_du_bao import ChiTietLichSuDuBao
 from src.models.danh_gia_mo_hinh import DanhGiaMoHinh
@@ -595,7 +596,12 @@ class DuBaoService:
                 global_warnings.append(f"{product.ma_san_pham}: {exc}")
         if not prepared:
             raise ValueError("Không có sản phẩm đủ dữ liệu. " + " | ".join(global_warnings))
-        with ProcessPoolExecutor(max_workers=min(4, len(prepared))) as pool:
+        # A single worker uses a thread in the API process to avoid duplicating
+        # pandas/Prophet in a child process on a 512 MB free instance. The same
+        # forecast job, model, backtesting and quantities run unchanged.
+        worker_limit = min(settings.FORECAST_MAX_WORKERS, len(prepared))
+        executor = ThreadPoolExecutor if settings.FORECAST_MAX_WORKERS == 1 else ProcessPoolExecutor
+        with executor(max_workers=worker_limit) as pool:
             jobs = [(product, weekly, pool.submit(_compute_forecast_job, weekly, holidays, horizon, so_tuan_dem, forecast_start)) for product, weekly in prepared]
             for product, weekly, future in jobs:
                 code = product.ma_san_pham

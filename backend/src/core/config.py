@@ -3,11 +3,23 @@ from pydantic_settings import (
     BaseSettings,
     SettingsConfigDict,
 )
+from pydantic import Field
+from pathlib import Path
+
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+PROJECT_DIR = BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        # Neon writes secrets at the repo root. Read them only in the backend;
+        # explicit process env (Docker/Render) keeps highest precedence.
+        env_file=(
+            BACKEND_DIR / ".env",
+            PROJECT_DIR / ".env.local",
+            BACKEND_DIR / ".env.local",
+        ),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -24,12 +36,14 @@ class Settings(BaseSettings):
     DB_NAME: str = "milano_coffee"
 
     DATABASE_URL: str | None = None
+    DATABASE_URL_UNPOOLED: str | None = None
 
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
     CORS_ORIGINS: str = "http://localhost:5173"
+    FORECAST_MAX_WORKERS: int = Field(default=4, ge=1, le=4)
 
     # Tài khoản email dùng để gửi OTP.
     SMTP_HOST: str

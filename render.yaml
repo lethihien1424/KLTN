@@ -1,0 +1,58 @@
+# Render Static Site + Free Docker Web Service. Database is Neon Free,
+# provisioned separately; this Blueprint creates no paid database or disk.
+services:
+  - type: web
+    name: milano-coffee-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_PASSWORD
+        value: ""
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: APP_LIFESPAN
+        value: "off"
+      - key: FORECAST_MAX_WORKERS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: NUMEXPR_NUM_THREADS
+        value: "1"
+      # SMTP is blocked by Render Free. No mail credentials in this demo.
+      - key: SMTP_HOST
+        value: ""
+      - key: SMTP_USERNAME
+        value: ""
+      - key: SMTP_PASSWORD
+        value: ""
+      - key: SMTP_FROM_EMAIL
+        value: ""
+
+  - type: web
+    name: milano-coffee
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -9,4 +9,10 @@ dist
 playwright-report/
 test-results/
 reports
+deployment/backups/
+deployment/reports/
+deployment/*.local.env
+.env.*.local
+**/.env.local
 
+.neon
