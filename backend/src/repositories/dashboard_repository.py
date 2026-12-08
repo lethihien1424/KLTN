@@ -2307,11 +2307,7 @@ class DashboardRepository:
                 ).label("so_luong"),
                 func.coalesce(
                     func.sum(
-                        func.coalesce(
-                            LichSuTieuThu.gia_ban_sau_giam,
-                            LichSuTieuThu.gia_goc,
-                            0,
-                        )
+                        func.coalesce(LichSuTieuThu.don_gia, 0)
                         * LichSuTieuThu.so_luong_ban
                     ),
                     0,
@@ -2919,11 +2915,7 @@ class DashboardRepository:
                     LichSuTieuThu.so_luong_ban
                 ).label("tong_so_luong"),
                 func.sum(
-                    func.coalesce(
-                        LichSuTieuThu.gia_ban_sau_giam,
-                        LichSuTieuThu.gia_goc,
-                        0,
-                    )
+                    func.coalesce(LichSuTieuThu.don_gia, 0)
                     * LichSuTieuThu.so_luong_ban
                 ).label("tong_gia_tri"),
                 func.count(
