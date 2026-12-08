@@ -3,7 +3,7 @@ import Tooltip from "antd/es/tooltip";
 import {
   EyeOutlined, EditOutlined, DeleteOutlined, HistoryOutlined,
   SwapOutlined, CalculatorOutlined, ExperimentOutlined,
-  CheckOutlined, CloseOutlined, ShopOutlined,
+  CheckOutlined, CloseOutlined, ShopOutlined, LockOutlined,
 } from "@ant-design/icons";
 import "./ActionIconButton.css";
 
@@ -11,7 +11,7 @@ const icons = {
   view: EyeOutlined, edit: EditOutlined, delete: DeleteOutlined,
   history: HistoryOutlined, status: SwapOutlined, score: CalculatorOutlined,
   materials: ExperimentOutlined, approve: CheckOutlined, reject: CloseOutlined,
-  supplier: ShopOutlined,
+  supplier: ShopOutlined, lock: LockOutlined,
 };
 type CommonProps = { action: keyof typeof icons; label: string };
 type Props = CommonProps & (

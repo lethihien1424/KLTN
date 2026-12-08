@@ -245,7 +245,7 @@ class DanhGiaTuanService:
                 if int((train['y'] > 0).sum()) < 2:
                     raise ValueError('Không đủ tuần phát sinh doanh số để học.')
                 config = Backtesting.chon_cau_hinh(train, holidays, horizon=so_tuan, so_tuan_dem=0)
-                model = ProphetCoBan.huan_luyen(train, holidays=holidays, cau_hinh=config, co_khoang=False)
+                model = ProphetCoBan.huan_luyen(train, holidays=holidays, cau_hinh=config)
                 predicted = np.maximum(ProphetCoBan.du_bao_tai_ngay(model, test['ds'])['yhat'].to_numpy(dtype=float), 0.0)
                 actual = test['y'].to_numpy(dtype=float)
                 # Evaluate unrounded model values; display forecast as integer quantity.
