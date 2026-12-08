@@ -925,8 +925,8 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: #fff1f2;
-    color: #dc2626;
+    background: #eff6ff;
+    color: #2563eb;
     font-size: 24px;
     margin-bottom: 16px;
 }
@@ -989,15 +989,15 @@
     background: #f8fafc;
 }
 
-.sp-confirm-actions button.sp-danger {
-    background: #dc2626;
-    border-color: #dc2626;
+.sp-confirm-actions button.sp-primary {
+    background: #2563eb;
+    border-color: #2563eb;
     color: #ffffff;
 }
 
-.sp-confirm-actions button.sp-danger:hover:not(:disabled) {
-    background: #b91c1c;
-    border-color: #b91c1c;
+.sp-confirm-actions button.sp-primary:hover:not(:disabled) {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
 }
 
 .sp-confirm-actions button:disabled {

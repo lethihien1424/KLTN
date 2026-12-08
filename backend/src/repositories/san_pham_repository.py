@@ -1,3 +1,4 @@
+### D:\KLTN_final1\KLTN\backend\src\repositories\san_pham_repository.py
 from sqlalchemy.orm import Session
 
 from src.models.san_pham_model import SanPham

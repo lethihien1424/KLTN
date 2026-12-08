@@ -149,13 +149,7 @@ class TaiKhoanService:
         )
 
         try:
-            account_id = self.repository.generate_account_id(
-                db=db,
-                vai_tro=payload.vai_tro,
-            )
-
             user = User(
-                ma_nguoi_dung=account_id,
                 mat_khau=password_hash,
                 ho_ten=ho_ten,
                 vai_tro=payload.vai_tro,
@@ -170,6 +164,7 @@ class TaiKhoanService:
 
             self.repository.create(db=db, user=user)
             db.commit()
+            db.refresh(user)
 
         except ValueError as exc:
             db.rollback()

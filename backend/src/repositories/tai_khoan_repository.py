@@ -1,20 +1,10 @@
 ### D:\KLTN\KLTN\backend\src\repositories\tai_khoan_repository.py
-import re
 from typing import Sequence
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from src.models.user_model import User
-
-
-ROLE_PREFIXES = {
-    "ADMIN": "ADMIN",
-    "QUAN_LY_BAN_HANG": "QLBH",
-    "QUAN_LY_MUA_HANG": "QLMH",
-    "NHAN_VIEN_BAN_HANG": "NVBH",
-    "NHAN_VIEN_MUA_HANG": "MH",
-}
 
 
 class TaiKhoanRepository:
@@ -62,54 +52,6 @@ class TaiKhoanRepository:
                 User.ma_nguoi_dung == ma_nguoi_dung
             )
         )
-
-    def generate_account_id(
-        self,
-        db: Session,
-        vai_tro: str,
-    ) -> str:
-        # Prefixes preserve existing account naming only; they do not authorize.
-        # New role codes work without extending this mapping.
-        prefix = ROLE_PREFIXES.get(vai_tro, "TK")
-
-        # Khóa được giữ đến khi commit/rollback.
-        # Tránh hai yêu cầu tạo tài khoản lấy cùng một số.
-        db.execute(
-            text(
-                "LOCK TABLE public.users "
-                "IN SHARE ROW EXCLUSIVE MODE"
-            )
-        )
-
-        account_ids = db.scalars(
-            select(User.ma_nguoi_dung).where(
-                User.ma_nguoi_dung.like(f"{prefix}%")
-            )
-        ).all()
-
-        pattern = re.compile(
-            rf"{re.escape(prefix)}([0-9]+)"
-        )
-
-        largest_number = 0
-
-        for account_id in account_ids:
-            match = pattern.fullmatch(account_id)
-
-            if match:
-                largest_number = max(
-                    largest_number,
-                    int(match.group(1)),
-                )
-
-        account_id = f"{prefix}{largest_number + 1:02d}"
-
-        if len(account_id) > 20:
-            raise ValueError(
-                "Mã tài khoản vượt quá 20 ký tự."
-            )
-
-        return account_id
 
     def create(
         self,
