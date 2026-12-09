@@ -105,9 +105,10 @@ jobs:
             -e DB_PASSWORD= -e JWT_SECRET_KEY=milano-ci-test-only \
             -e SMTP_HOST= -e SMTP_USERNAME= -e SMTP_PASSWORD= -e SMTP_FROM_EMAIL= \
             milano-api:ci
-          curl --fail --silent --show-error --max-time 5 --retry 20 --retry-delay 2 --retry-connrefused \
-            http://127.0.0.1:10000/api/v1/health \
-            | jq -e '.status == "healthy" and .database == "connected"'
+          response="$RUNNER_TEMP/milano-api-health.json"
+          curl --fail --silent --show-error --max-time 5 --retry 25 --retry-delay 2 --retry-all-errors \
+            --output "$response" http://127.0.0.1:10000/api/v1/health
+          jq -e '.status == "healthy" and .database == "connected"' "$response"
       - name: Show container logs on failure
         if: ${{ failure() }}
         run: |
