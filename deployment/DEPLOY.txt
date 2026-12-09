@@ -115,13 +115,81 @@ và xác nhận lịch sử/dữ liệu vẫn ở Neon. Không ping trong thời
 Render Free có quota giờ/bandwidth/build; Neon Free có quota lưu trữ/compute/egress.
 Kiểm tra quota hiện hành trong tài khoản trước tạo và sau thử; không bật trả phí.
 
-8. TRIỂN KHAI LẠI
-Sao lưu Neon trước thay đổi schema. Push code không có secret -> Render deploy.
-Nếu thay VITE_API_URL, build/redeploy Static Site. Nếu đổi frontend URL, cập nhật CORS.
-Kiểm tra health, login và forecast/history sau mỗi deploy; không reset database.
-Bàn giao: URL frontend thật, URL health thật, báo cáo đối chiếu nguồn/đích,
-ledger migration, sequence và kết quả Prophet/cold start TRÊN HOST.
-Nếu thiếu quyền tài khoản, ghi rõ bước còn chờ và trạng thái CHƯA ONLINE.
+8. CI/CD VỚI GITHUB ACTIONS
+
+Hồ sơ nghiệm thu, sơ đồ và hướng dẫn cấu hình chi tiết ở docs/CI-CD-MILANO.md.
+
+Phạm vi kiểm tra mã nguồn
+- Frontend dùng React 18, TypeScript, Vite, Ant Design, Chart.js và ExcelJS. Entry point
+  frontend/src/main.tsx, các trang nghiệp vụ ở src/pages, điều hướng và quyền ở
+  src/routes và src/auth, gọi backend qua src/services. frontend/package-lock.json
+  khóa dependencies. npm run build kiểm tra kiểu rồi tạo dist.
+- Backend dùng Python 3.11/FastAPI, SQLAlchemy và psycopg2, Prophet/pandas/scikit-learn,
+  openpyxl và JWT/bcrypt. Luồng xử lý đi qua routes, controllers, services,
+  repositories, models và schemas. Các phân hệ gồm bán hàng, dự báo, BOM và nhu cầu
+  nguyên liệu, tồn kho, nhà cung cấp, đề xuất, đơn mua, tiếp nhận và phân quyền.
+  requirements.txt và requirements-dev.txt hiện dùng version range hoặc tên gói,
+  vì vậy build Python có thể nhận bản dependency mới giữa hai lượt chạy.
+- Docker Compose phát triển chạy Vite, Uvicorn reload và PostgreSQL 16. Override
+  history-deploy tắt lifespan backend khi dùng dữ liệu đã migrate. Phương án VPS
+  Compose/Caddy riêng trong cây làm việc dùng PostgreSQL lưu trên volume và HTTPS
+  qua Caddy. Workflow dùng Blueprint Render, với FastAPI chạy Docker và frontend
+  phục vụ từ dist. PostgreSQL sản xuất nằm trên Neon.
+- Test tự động có sẵn gồm unittest SQLite cho lịch sử kho và Playwright Chromium
+  với fixture/mock API cho lịch sử kho và giữ nguyên liệu. Các script audit, data
+  import và test hosted có điều kiện riêng về dataset, database, tài khoản hoặc
+  quyền ghi. Một số script cũ tham chiếu module test chỉ có trong fixture bên ngoài
+  repo. Config Playwright sales-live tham chiếu sales-import-live.spec.ts, hiện chưa
+  có trong Git. Chạy luồng nghiệp vụ có ghi dữ liệu trên môi trường demo riêng.
+
+Luồng chạy
+1. Push vào main và pull request nhắm main chạy ba check song song. Frontend build
+   trên Node 22 và chạy Playwright Chromium. Backend cài dependencies trên Python
+   3.11, kiểm tra cú pháp và chạy unittest. Check container kiểm tra Compose, build
+   backend/Dockerfile và gọi health trên image với PORT=10000 và PostgreSQL 16 tạm.
+   PostgreSQL của job kiểm tra kết nối bằng SELECT 1, còn kiểm tra migration dùng
+   quy trình riêng bên dưới. Báo cáo và trace Playwright lỗi lưu trong Actions.
+2. Sau khi cả ba check đỗ, push vào main có thể triển khai. Pull request kết thúc
+   ở CI. Job production xếp hàng theo nhóm triển khai và kiểm tra lại SHA ở đầu
+   main trước khi gọi Render. SHA đã qua CI được truyền vào cả hai yêu cầu deploy.
+3. Script chờ backend live đúng SHA, kiểm tra health/Neon và CORS preflight, rồi
+   deploy frontend, chờ live đúng SHA và kiểm tra HTML ở trang gốc và đường dẫn SPA.
+   Render build lại từ chính SHA đó với biến môi trường Render. Job thất bại nếu
+   build, deploy hoặc smoke check lỗi. Script ghi deploy ID và trạng thái vào log.
+
+Kích hoạt lần đầu
+1. Với hai dịch vụ Render đã có, kiểm tra repo/nhánh main và đặt Auto-Deploy thành
+   Off trước khi đưa workflow vào main. Blueprint khai báo autoDeployTrigger: off
+   cho cả hai. Với dịch vụ mới, đưa render.yaml lên GitHub rồi import Blueprint
+   theo mục 6. Chạy lại job deploy của commit đầu sau khi hai dịch vụ được tạo và
+   cấu hình xong nếu lần đầu báo thiếu biến.
+2. Tạo environment production trong GitHub Settings > Environments. Trong đó lưu
+   secret RENDER_API_KEY. Cấp cho key quyền tạo và đọc deploy của hai dịch vụ.
+   Lấy bốn giá trị từ Render Dashboard để thêm vào Environment variables.
+   - RENDER_BACKEND_SERVICE_ID lưu ID srv-... của Web Service.
+   - RENDER_FRONTEND_SERVICE_ID lưu ID srv-... của Static Site.
+   - RENDER_BACKEND_URL lưu HTTPS origin công khai của backend.
+   - RENDER_FRONTEND_URL lưu HTTPS origin công khai của frontend.
+3. Khớp RENDER_BACKEND_URL với VITE_API_URL của frontend và thêm chính xác
+   RENDER_FRONTEND_URL vào CORS_ORIGINS của backend trên Render. Dùng origin
+   HTTPS gốc, bỏ path và hậu tố /api. DATABASE_URL và JWT_SECRET_KEY nằm trên Render.
+4. Nếu dùng branch protection cho main, có thể đặt ba check làm điều kiện merge
+   sau khi chúng xuất hiện trong Actions. Tên các check là Frontend build and tests,
+   Backend tests và Compose and backend image.
+
+Migration và phục hồi bản phát hành
+- APP_LIFESPAN=off tránh startup DDL. Với thay đổi schema, kiểm thử SQL trên nhánh
+  Neon tách riêng, sao lưu, đối chiếu schema và ledger rồi áp dụng đúng migration
+  bằng endpoint direct trước khi merge code phụ thuộc vào schema. Dùng thay đổi
+  tương thích với bản đang chạy vì backend và frontend lên bản mới tuần tự.
+- Nếu một phần triển khai lỗi, xem deploy ID trong Actions và log dịch vụ tương ứng.
+  Khi cần quay lui, dùng Events trên Render để đưa các dịch vụ đã cập nhật về cặp
+  deploy của SHA chạy tốt trước đó. Kiểm tra lại health, SPA và đăng nhập. Cập nhật
+  hoặc revert main qua pull request để lần triển khai sau đẩy bản đã sửa. Xử lý
+  thay đổi schema riêng theo backup và kiểm tra tương thích dữ liệu.
+- Đối chiếu thêm login và forecast/history bằng tài khoản demo trên host trước khi
+  công bố kết quả kiểm thử nghiệp vụ. Smoke check của Actions chỉ dùng health,
+  CORS và HTML, không cần tài khoản demo.
 
 TÀI LIỆU CHÍNH THỨC
 https://render.com/docs/blueprint-spec

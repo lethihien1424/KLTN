@@ -6,10 +6,12 @@ services:
     runtime: docker
     plan: free
     region: singapore
+    branch: main
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/v1/health
+    autoDeployTrigger: 'off'
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -44,9 +46,11 @@ services:
   - type: web
     name: milano-coffee
     runtime: static
+    branch: main
     rootDir: frontend
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
+    autoDeployTrigger: 'off'
     envVars:
       - key: NODE_VERSION
         value: "22"

@@ -16,6 +16,14 @@ from psycopg2 import sql
 from sqlalchemy.engine import make_url
 
 
+BUSINESS_TABLES = (
+    "users", "roles", "role_permissions", "san_pham", "nguyen_lieu", "cong_thuc",
+    "chi_tiet_cong_thuc", "lich_su_tieu_thu", "lich_su_du_bao", "nhu_cau_nguyen_lieu",
+    "nha_cung_cap", "nguyen_lieu_nha_cung_cap", "ton_kho_nguyen_lieu", "giao_dich_ton_kho",
+    "de_xuat_nhap_hang", "chi_tiet_de_xuat_nhap_hang", "don_mua_nguyen_lieu", "chi_tiet_don_mua",
+)
+
+
 def canonical_schema(schema):
     """Normalize only varchar-literal ANY arrays reserialized by pg_restore.
 
@@ -73,7 +81,7 @@ def connection(neon=False):
         connect_timeout=20, application_name="milano_deployment_audit", **options)
 
 
-def audit(conn):
+def audit(conn, fingerprint_business_rows=False):
     conn.set_session(readonly=True, isolation_level="REPEATABLE READ")
     with conn.cursor() as c:
         c.execute("SELECT current_database(), current_setting('server_version_num')::int, "
@@ -89,6 +97,20 @@ def audit(conn):
         for name in tables:
             c.execute(sql.SQL("SELECT count(*) FROM public.{}").format(sql.Identifier(name)))
             report["tables"][name] = c.fetchone()[0]
+        if fingerprint_business_rows:
+            c.execute("SET LOCAL TIME ZONE 'UTC'")
+            fingerprints = {}
+            for name in sorted(set(tables).intersection(BUSINESS_TABLES)):
+                c.execute(sql.SQL("""
+                    SELECT encode(sha256(convert_to(COALESCE(string_agg(row_hash, ''
+                        ORDER BY row_hash COLLATE "C"), ''), 'UTF8')), 'hex')
+                    FROM (
+                        SELECT encode(sha256(convert_to(to_jsonb(t)::text, 'UTF8')), 'hex') AS row_hash
+                        FROM public.{} AS t
+                    ) AS rows
+                """).format(sql.Identifier(name)))
+                fingerprints[name] = c.fetchone()[0]
+            report["business_row_fingerprints"] = fingerprints
         c.execute("SELECT extname,extversion FROM pg_extension ORDER BY extname")
         report["extensions"] = c.fetchall()
         c.execute("SELECT rolcreatedb,rolsuper FROM pg_roles WHERE rolname=current_user")
@@ -203,10 +225,12 @@ def main():
     p.add_argument("--neon", action="store_true")
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--compare", type=Path)
+    p.add_argument("--fingerprint-business-rows", action="store_true",
+                   help="Compare SHA-256 fingerprints of core business tables in the database")
     args = p.parse_args()
     conn = connection(args.neon)
     try:
-        report = audit(conn)
+        report = audit(conn, args.fingerprint_business_rows)
     finally:
         conn.close()
     if args.compare:
@@ -219,6 +243,10 @@ def main():
             "schema_matches": canonical_schema(report["schema"]) == canonical_schema(baseline["schema"]),
         }
         report["schema_raw_matches"] = json.loads(json.dumps(report["schema"])) == baseline["schema"]
+        if args.fingerprint_business_rows:
+            report["comparison"]["business_rows_match"] = (
+                report["business_row_fingerprints"] == baseline.get("business_row_fingerprints")
+            )
         report["schema_comparison_method"] = "Exact except equivalent varchar-literal ANY casts, PG18 NOT NULL entries checked against column nullability, and the exact pgcrypto-owned fips_mode diagnostic"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str), encoding="utf-8")

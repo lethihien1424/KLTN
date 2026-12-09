@@ -1,0 +1,76 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="milano-cicd" name="Kiến trúc CI/CD">
+    <mxGraphModel adaptiveColors="auto" grid="1" gridSize="10" page="1" pageWidth="1120" pageHeight="650">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Kiến trúc CI/CD MILANO COFFEE" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;align=left;fontSize=25;fontStyle=1;fontColor=#172A41;" parent="1" vertex="1">
+          <mxGeometry x="26" y="15" width="1040" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="gitlane" value="GitHub và GitHub Actions" style="html=1;whiteSpace=wrap;fontFamily=Arial;rounded=1;verticalAlign=top;align=left;spacingTop=8;spacingLeft=11;fontSize=16;fontStyle=1;fillColor=#F1F5FB;strokeColor=#BDCDE0;" parent="1" vertex="1">
+          <mxGeometry x="24" y="66" width="1072" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="renderlane" value="Render production · Auto-Deploy Off" style="html=1;whiteSpace=wrap;fontFamily=Arial;rounded=1;verticalAlign=top;align=left;spacingTop=8;spacingLeft=11;fontSize=16;fontStyle=1;fillColor=#EDF7F4;strokeColor=#B7D5CC;" parent="1" vertex="1">
+          <mxGeometry x="24" y="316" width="1072" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="proddata" value="Neon PostgreSQL production&lt;br&gt;&lt;small&gt;Dữ liệu nghiệp vụ&lt;/small&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;fontSize=16;fillColor=#F0EAFA;strokeColor=#9986AC;" parent="1" vertex="1">
+          <mxGeometry x="345" y="516" width="226" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="browser" value="Trình duyệt người dùng&lt;br&gt;&lt;small&gt;Tải SPA và gọi API HTTPS&lt;/small&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;rounded=1;fontSize=16;fillColor=#F1F3F5;strokeColor=#8493A4;" parent="1" vertex="1">
+          <mxGeometry x="792" y="516" width="228" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="dev" value="Lập trình viên&lt;br&gt;&lt;small&gt;Commit và push lên GitHub&lt;/small&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;rounded=1;fontSize=16;fillColor=#E6EFFB;strokeColor=#7698BD;" parent="1" vertex="1">
+          <mxGeometry x="54" y="157" width="174" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="ci" value="Ba job CI song song&lt;br&gt;&lt;small&gt;Node 22 · Vite · Playwright&lt;br&gt;Python 3.11 · unittest · SQLite&lt;br&gt;Docker · PostgreSQL 16 tạm&lt;/small&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;rounded=1;fontSize=16;fillColor=#E6EFFB;strokeColor=#7698BD;" parent="1" vertex="1">
+          <mxGeometry x="283" y="127" width="227" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="decision" value="CI đạt và&lt;br&gt;push vào main?" style="html=1;whiteSpace=wrap;fontFamily=Arial;rhombus;fontSize=16;fillColor=#FFF2D3;strokeColor=#BA963D;" parent="1" vertex="1">
+          <mxGeometry x="555" y="144" width="153" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="stop" value="Kết thúc lượt chạy&lt;br&gt;&lt;small&gt;PR hoặc CI lỗi&lt;/small&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;rounded=1;fontSize=16;fillColor=#F4EEF0;strokeColor=#B28F9A;" parent="1" vertex="1">
+          <mxGeometry x="790" y="105" width="233" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="job" value="Job production&lt;br&gt;&lt;small&gt;Một lượt chạy · SHA ở đầu main&lt;/small&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;rounded=1;fontSize=16;fillColor=#E2F2EC;strokeColor=#579480;" parent="1" vertex="1">
+          <mxGeometry x="790" y="204" width="233" height="59" as="geometry" />
+        </mxCell>
+        <mxCell id="backend" value="milano-coffee-api&lt;br&gt;&lt;small&gt;Docker Web Service · Kiểm tra live, health và CORS&lt;/small&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;rounded=1;fontSize=16;fillColor=#E2F2EC;strokeColor=#579480;" parent="1" vertex="1">
+          <mxGeometry x="335" y="373" width="248" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="frontend" value="milano-coffee&lt;br&gt;&lt;small&gt;Static Site · Kiểm tra live và rewrite SPA&lt;/small&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;rounded=1;fontSize=16;fillColor=#E2F2EC;strokeColor=#579480;" parent="1" vertex="1">
+          <mxGeometry x="782" y="373" width="248" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" value="Mũi tên liền biểu diễn luồng CI/CD hoặc kết nối dịch vụ. Nét đứt biểu diễn truy cập HTTPS của người dùng." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;align=left;fontSize=13;fontColor=#36475A;" parent="1" vertex="1">
+          <mxGeometry x="28" y="602" width="1068" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="edge1" value="PR hoặc push" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#476079;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="dev" target="ci" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge2" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#476079;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="ci" target="decision" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge3" value="Không" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#476079;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.33;entryX=0;entryY=0.5;" parent="1" source="decision" target="stop" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge4" value="Có" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#476079;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.66;entryX=0;entryY=0.5;" parent="1" source="decision" target="job" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge5" value="Render API · SHA" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#476079;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.64;entryX=0.5;entryY=0;" parent="1" source="job" target="backend" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge6" value="Health đạt · Cùng SHA" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#476079;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="backend" target="frontend" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge7" value="TLS" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#476079;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="1" source="backend" target="proddata" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge8" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#476079;fontSize=13;labelBackgroundColor=#FFFFFF;dashed=1;exitX=0.62;exitY=0;entryX=0.62;entryY=1;" parent="1" source="browser" target="frontend" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge9" value="" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#476079;fontSize=13;labelBackgroundColor=#FFFFFF;dashed=1;exitX=0;exitY=0.5;entryX=0.8;entryY=1;" parent="1" source="browser" target="backend" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
