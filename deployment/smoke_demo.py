@@ -68,13 +68,17 @@ def run(args, report):
     report["sales_total"] = sales.get("total") if isinstance(sales,dict) else len(sales)
     if not report["sales_total"]:
         raise ValueError("Demo sales data is empty")
-    forecast = request("/api/du-bao/nhu-cau", {"so_tuan_du_bao":args.weeks})
+    forecast_payload = {"so_tuan_du_bao": args.weeks}
+    if args.product:
+        forecast_payload["ma_san_pham"] = args.product
+    forecast = request("/api/du-bao/nhu-cau", forecast_payload)
     run_id = forecast["ma_lich_su_du_bao"]
     report["forecast"] = dict(id=run_id,weeks=args.weeks,products=forecast["tong_san_pham"],
         training_start=forecast.get("ngay_bat_dau_huan_luyen"),training_end=forecast.get("ngay_ket_thuc_huan_luyen"),
         warnings=forecast.get("canh_bao",[]),total_quantities={x["ma_san_pham"]:x["tong_du_bao"] for x in forecast["ket_qua"]})
-    if forecast["tong_san_pham"] != len(catalog):
-        raise ValueError("Some catalog products did not forecast successfully")
+    expected_products = set(args.product or [row["ma_san_pham"] for row in catalog])
+    if set(report["forecast"]["total_quantities"]) != expected_products:
+        raise ValueError("Some requested products did not forecast successfully")
     reopened = request("/api/du-bao/lich-su/"+run_id)
     if reopened["ket_qua"] != forecast["ket_qua"]:
         raise ValueError("Reopened forecast differs from saved forecast")
@@ -118,6 +122,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--base-url",required=True)
     p.add_argument("--weeks",type=int,default=5,choices=range(1,9))
+    p.add_argument("--product", action="append", help="Forecast a product code. Repeat for multiple codes.")
     p.add_argument("--prepare-local-clone",action="store_true")
     p.add_argument("--create-proposal",action="store_true",help="Create one demo proposal, without approving or ordering")
     p.add_argument("--report",type=Path,required=True)

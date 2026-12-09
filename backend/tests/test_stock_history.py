@@ -8,7 +8,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'reports/stock-history-test-deps'))
 sys.path.insert(0, str(ROOT / 'backend'))
 # Set before importing application modules. Never use the configured database.
 os.environ.update(DATABASE_URL='sqlite:///:memory:', DB_PASSWORD='test', JWT_SECRET_KEY='test',
@@ -18,6 +17,7 @@ from sqlalchemy import CheckConstraint, MetaData, create_engine, event, text
 from sqlalchemy.orm import Session
 from src.core.database import Base
 from src.models import NguyenLieu, SanPham, User, TonKhoNguyenLieu, KeHoachSanXuat
+from src.models.rbac_model import Role
 from src.models.stock_movement_model import StockMovement, StockReservation
 from src.services.stock_detail_service import stock_detail, reservation_history
 from src.services.stock_production_service import StockProductionService, ReserveRequest, IssueRequest
@@ -40,7 +40,7 @@ class StockHistoryTests(unittest.TestCase):
             if isinstance(constraint, CheckConstraint) and str(constraint.sqltext) == 'so_luong = ton_sau - ton_truoc':
                 constraint.sqltext = text('round(so_luong, 2) = round(ton_sau - ton_truoc, 2)')
         tables = [metadata.tables[name] for name in (
-            'nguyen_lieu', 'san_pham', 'users', 'ton_kho_nguyen_lieu', 'ke_hoach_san_xuat',
+            'nguyen_lieu', 'san_pham', 'roles', 'users', 'ton_kho_nguyen_lieu', 'ke_hoach_san_xuat',
             'giao_dich_ton_kho', 'giu_nguyen_lieu_san_xuat', 'phieu_xuat_nguyen_lieu',
             'note_provenance', 'don_mua_nguyen_lieu', 'chi_tiet_don_mua', 'nha_cung_cap')]
         metadata.create_all(self.engine, tables=tables)
@@ -55,6 +55,7 @@ class StockHistoryTests(unittest.TestCase):
         self.db.add_all([
             NguyenLieu(ma_nguyen_lieu='ARA', ten_nguyen_lieu='Arabica', don_vi_do_luong='kg'),
             SanPham(ma_san_pham='SP', ten_san_pham='Coffee', khoi_luong=D('1'), trang_thai='DANG_KINH_DOANH'),
+            Role(ma_vai_tro='TEST', ten_vai_tro='Test role'),
             User(ma_nguoi_dung='tester', mat_khau='test', ho_ten='Người kiểm thử', vai_tro='TEST'),
             KeHoachSanXuat(ma_ke_hoach='KHSX0033', ma_san_pham='SP', ma_don_hang='SALE',
                           ngay_ban=date(2026, 11, 1), so_luong=100),
