@@ -1,23 +1,25 @@
-# CI/CD cho EC2
+# CI/CD cho hai EC2
 
-GitHub Actions giữ nguyên CI hiện tại cho pull request và nhánh main. Job EC2 chạy
-sau ba job kiểm thử khi `EC2_DEPLOY_ENABLED=true` ở cấp repository. Các biến
-`EC2_INSTANCE_ID`, `EC2_SITE_URL` và `EC2_DEPLOY_ROLE_ARN` nằm trong environment
-`ec2-production`. Giới hạn environment này cho nhánh `main`.
+Các job CI hiện tại chạy trên pull request và main. Sau khi kiểm thử thành công
+trên main, job EC2 deploy backend trước, frontend sau, rồi kiểm tra trang đăng
+nhập và API trên tên miền frontend. Bật `EC2_DEPLOY_ENABLED=true` ở cấp
+repository khi main đã chứa bản ứng dụng cần triển khai.
 
-AWS role tin cậy GitHub OIDC với audience `sts.amazonaws.com` và subject
-`repo:lethihien1424/KLTN:environment:ec2-production`. Role được cấp quyền
-`ssm:SendCommand` cho tài liệu `MilanoDeployCommit` và đúng instance EC2,
-cùng quyền đọc kết quả qua `ssm:GetCommandInvocation`.
+Environment `ec2-production` chỉ nhận nhánh main và dùng bốn biến
+`EC2_DEPLOY_ROLE_ARN`, `EC2_INSTANCE_ID` (backend),
+`EC2_FRONTEND_INSTANCE_ID` và `EC2_SITE_URL` (frontend). IAM role dùng OIDC
+với audience `sts.amazonaws.com` và subject
+`repo:lethihien1424/KLTN:environment:ec2-production`. Role được phép gọi riêng
+tài liệu SSM `MilanoDeployCommit` trên hai instance và đọc kết quả lệnh.
 
-Cài `deployment/deploy_ec2.sh` tại `/usr/local/sbin/milano-deploy-commit`
-với quyền sở hữu root. Tài liệu SSM `MilanoDeployCommit` nhận một tham số
-`commit` gồm 40 ký tự hex và gọi script này. EC2 cần SSM Agent cùng instance
-profile có quyền quản lý node. Script đọc hostname và Compose đang chạy tại
-`/home/ubuntu/milano-ec2`, lấy source theo SHA đã qua CI, build lại hai image,
-kiểm tra trang đăng nhập và API kết nối PostgreSQL, rồi phục hồi image cũ nếu lỗi.
-Volume PostgreSQL không nằm trong thao tác triển khai. Migration cơ sở dữ liệu
-được xử lý riêng trước khi deploy phiên bản cần thay đổi schema.
+Cài `deployment/deploy_ec2.sh` trên máy backend và
+`deployment/deploy_ec2_frontend.sh` trên máy frontend tại cùng đường dẫn
+`/usr/local/sbin/milano-deploy-commit` với quyền sở hữu root. Tài liệu SSM
+nhận SHA 40 ký tự và gọi script tương ứng trên mỗi máy. Backend cập nhật image
+FastAPI. Frontend chuyển phiên bản bằng symlink và dùng Caddy để chuyển tiếp
+`/api` qua HTTPS trên IP riêng đến backend. Mỗi máy phục hồi phiên bản ứng dụng
+trước nếu bước kiểm tra của máy đó lỗi.
 
-Chỉ bật biến repository sau khi nhánh main đã chứa phiên bản ứng dụng cần chạy
-trên EC2 và AWS Systems Manager báo instance online.
+PostgreSQL chạy trên máy backend và dùng volume riêng. Các bước deploy không
+thay volume hoặc áp migration. Thực hiện migration tương thích trước khi
+triển khai phiên bản cần thay đổi schema.
