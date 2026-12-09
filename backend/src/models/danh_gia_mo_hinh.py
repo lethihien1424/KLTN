@@ -1,5 +1,6 @@
 ###D:\KLTN\KLTN\backend\src\models\danh_gia_mo_hinh.py
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     DateTime,
     FetchedValue,
@@ -15,6 +16,12 @@ from src.core.database import Base
 
 class DanhGiaMoHinh(Base):
     __tablename__ = "danh_gia_mo_hinh"
+    __table_args__ = (
+        CheckConstraint(
+            "horizon BETWEEN 1 AND 8",
+            name="danh_gia_mo_hinh_horizon_check",
+        ),
+    )
 
     ma_danh_gia = Column(
         String(20),

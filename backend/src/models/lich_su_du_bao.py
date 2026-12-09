@@ -1,5 +1,6 @@
 ####D:\KLTN\KLTN\backend\src\models\lich_su_du_bao.py
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     Date,
     DateTime,
@@ -17,6 +18,12 @@ from src.core.database import Base
 
 class LichSuDuBao(Base):
     __tablename__ = "lich_su_du_bao"
+    __table_args__ = (
+        CheckConstraint(
+            "so_tuan_du_bao BETWEEN 1 AND 54",
+            name="lich_su_du_bao_so_tuan_du_bao_check",
+        ),
+    )
 
     ma_lich_su_du_bao = Column(
         String(20),

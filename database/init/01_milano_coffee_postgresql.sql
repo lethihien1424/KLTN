@@ -804,7 +804,8 @@ CREATE TABLE lich_su_du_bao (
     ngay_ket_thuc_huan_luyen DATE NOT NULL,
 
     so_tuan_du_bao INTEGER NOT NULL
-    CHECK (so_tuan_du_bao BETWEEN 1 AND 8),
+        CONSTRAINT lich_su_du_bao_so_tuan_du_bao_check
+        CHECK (so_tuan_du_bao BETWEEN 1 AND 54),
 
     cau_hinh_mo_hinh VARCHAR(50) NOT NULL,
 
@@ -867,7 +868,8 @@ CREATE TABLE danh_gia_mo_hinh (
         ),
 
     horizon INTEGER NOT NULL
-       CHECK (horizon BETWEEN 1 AND 8),
+        CONSTRAINT danh_gia_mo_hinh_horizon_check
+        CHECK (horizon BETWEEN 1 AND 8),
 
     so_fold INTEGER NOT NULL
         CHECK (
