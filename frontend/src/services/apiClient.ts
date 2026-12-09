@@ -30,9 +30,9 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     });
   } catch (cause) {
     if (options.signal?.aborted) throw cause;
-    throw new Error("Không thể kết nối máy chủ. Vui lòng thử lại.");
+    throw new TypeError("Không thể kết nối máy chủ. Vui lòng thử lại.");
   }
-  if (response.status === 401) {
+  if (response.status === 401 && getToken() === token && !options.signal?.aborted) {
     window.dispatchEvent(new Event("auth-session-expired"));
   }
   // Không tự phát sự kiện làm mới khi gặp 403: tránh vòng lặp

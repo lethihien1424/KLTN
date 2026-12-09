@@ -31,9 +31,9 @@ export function clearAuth(): void {
 async function getError(response: Response): Promise<Error> {
   const result: unknown = await response.json().catch(() => null);
   if (result && typeof result === "object" && "detail" in result && typeof result.detail === "string") {
-    return new Error(result.detail);
+    return Object.assign(new Error(result.detail), { status: response.status });
   }
-  return new Error(`Yêu cầu thất bại (HTTP ${response.status}).`);
+  return Object.assign(new Error(`Yêu cầu thất bại (HTTP ${response.status}).`), { status: response.status });
 }
 
 export async function login(
@@ -60,7 +60,9 @@ export async function getMe(signal?: AbortSignal): Promise<User> {
     headers: { Authorization: `Bearer ${token}` }, signal, cache: "no-store",
   });
   if (!response.ok) {
-    if (response.status === 401) window.dispatchEvent(new Event("auth-session-expired"));
+    if (response.status === 401 && getToken() === token && !signal?.aborted) {
+      window.dispatchEvent(new Event("auth-session-expired"));
+    }
     throw await getError(response);
   }
   const user = await response.json() as User;
@@ -81,6 +83,7 @@ export async function logout(): Promise<void> {
       if (!response.ok && response.status !== 401) throw await getError(response);
     }
   } finally {
-    clearAuth();
+    // A delayed logout response must not erase a newer login.
+    if (getToken() === token) clearAuth();
   }
 }

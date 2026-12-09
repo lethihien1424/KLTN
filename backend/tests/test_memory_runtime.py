@@ -28,6 +28,16 @@ def add_values(value, increment):
     return value + increment
 
 
+def fail_one(value):
+    if value == 1:
+        raise ValueError('bad history')
+    return value
+
+
+def process_id(value):
+    return os.getpid()
+
+
 class ForecastRuntimeTests(unittest.TestCase):
     def test_admission_queues_before_app_and_health_bypasses(self):
         async def scenario():
@@ -51,28 +61,33 @@ class ForecastRuntimeTests(unittest.TestCase):
             self.assertEqual(visited[-1], '/api/du-bao/danh-gia-theo-tuan')
         asyncio.run(scenario())
 
-    def test_single_worker_is_lazy_inline_and_keeps_order(self):
+    def test_single_worker_submits_lazily_and_keeps_order(self):
         seen = []
-        def compute(value, extra):
-            seen.append(value)
-            return value + extra
-        with patch.object(settings, 'FORECAST_MAX_WORKERS', 1), \
-             patch('src.core.forecast_runtime.ProcessPoolExecutor') as pool:
-            with forecast_jobs([('a', 1), ('b', 2)], compute, 10) as jobs:
+        class Prepared:
+            def __len__(self):
+                return 2
+            def __iter__(self):
+                for item in [('a', 1), ('b', 2)]:
+                    seen.append(item[1])
+                    yield item
+        with patch.object(settings, 'FORECAST_MAX_WORKERS', 1):
+            with forecast_jobs(Prepared(), add_values, 10) as jobs:
                 self.assertEqual(seen, [])
                 first = next(jobs)
                 self.assertEqual((first[0], first[2].result()), ('a', 11))
                 self.assertEqual(seen, [1])
                 self.assertEqual(next(jobs)[2].result(), 12)
-            pool.assert_not_called()
+
+    def test_one_model_process_is_reused_and_never_runs_in_api_process(self):
+        with patch.object(settings, 'FORECAST_MAX_WORKERS', 1):
+            with forecast_jobs([('a', 1), ('b', 2)], process_id) as jobs:
+                pids = [future.result() for _, _, future in jobs]
+        self.assertNotEqual(pids[0], os.getpid())
+        self.assertEqual(pids[0], pids[1])
 
     def test_error_is_delivered_per_product_and_next_job_survives(self):
-        def compute(value):
-            if value == 1:
-                raise ValueError('bad history')
-            return value
         with patch.object(settings, 'FORECAST_MAX_WORKERS', 1):
-            with forecast_jobs([('a', 1), ('b', 2)], compute) as jobs:
+            with forecast_jobs([('a', 1), ('b', 2)], fail_one) as jobs:
                 with self.assertRaisesRegex(ValueError, 'bad history'):
                     next(jobs)[2].result()
                 self.assertEqual(next(jobs)[2].result(), 2)

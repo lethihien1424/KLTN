@@ -8,6 +8,7 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -16,6 +17,7 @@ from src.core.config import settings
 from src.core.error_handlers import global_exception_handler
 from src.core.database import Base, engine, get_db
 from src.core.forecast_runtime import ForecastAdmissionMiddleware
+from src.core.history_runtime import HistoryAdmissionMiddleware
 import src.models  # Registers all models in Base.metadata
 from src.models.ly_do_model import LyDo, LyDoChucNang
 from src.routes.api_router import api_router
@@ -46,6 +48,7 @@ app.add_middleware(
 app.add_exception_handler(Exception, global_exception_handler)
 app.add_middleware(BusinessPresentationMiddleware)
 app.add_middleware(ForecastAdmissionMiddleware)
+app.add_middleware(HistoryAdmissionMiddleware)
 
 
 @app.on_event("startup")
@@ -168,6 +171,17 @@ def init_database_tables():
 
 
 app.include_router(api_router)
+
+
+@app.get('/healthz', tags=['System'], include_in_schema=False)
+async def liveness():
+    """Liveness of this application's event loop, not database readiness.
+
+    Runs on the same ASGI loop as business requests. A stalled loop or dead
+    process cannot answer this probe. No DB checkout or thread-pool token is
+    needed. /api/v1/health remains the explicit PostgreSQL readiness check.
+    """
+    return PlainTextResponse('alive\n', headers={'Cache-Control': 'no-store'})
 
 
 @app.get("/", tags=["System"])
