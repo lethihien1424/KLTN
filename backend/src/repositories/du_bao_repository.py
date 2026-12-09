@@ -277,7 +277,7 @@
 #         return dict(db.execute(select(SanPham.ma_san_pham, SanPham.ten_san_pham)).all())
 
 
-from sqlalchemy import select
+from sqlalchemy import JSON, cast, func, literal, select
 from sqlalchemy.orm import Session
 from src.models.san_pham_model import SanPham
 from src.models.user_model import User
@@ -322,8 +322,33 @@ class DuBaoRepository:
 
     @staticmethod
     def lay_danh_sach_lich_su(db: Session):
-        return db.execute(select(LichSuDuBao, User.ho_ten).outerjoin(User, User.ma_nguoi_dung == LichSuDuBao.nguoi_thuc_hien)
-                          .where(*DuBaoRepository._dieu_kien()).order_by(LichSuDuBao.thoi_gian_chay.desc())).all()
+        # Extract only list metadata in PostgreSQL. A run's snapshot can be
+        # tens of MB and belongs exclusively to the detail endpoint.
+        # JSON null remains null; defaults apply only to missing keys.
+        defaults = {
+            'so_san_pham': '0', 'hinh_thuc': '"TUAN"',
+            'ky_tu_ngay': 'null', 'ky_den_ngay': 'null', 'kieu_du_bao': '""',
+        }
+        metadata = func.json_build_object(*[
+            expression
+            for key, default in defaults.items()
+            for expression in (
+                literal(key),
+                func.coalesce(cast(LichSuDuBao.tham_so[key], JSON), cast(literal(default), JSON)),
+            )
+        ]).label('tham_so')
+        statement = (
+            select(
+                LichSuDuBao.ma_lich_su_du_bao, LichSuDuBao.thoi_gian_chay,
+                LichSuDuBao.ngay_bat_dau_huan_luyen, LichSuDuBao.ngay_ket_thuc_huan_luyen,
+                LichSuDuBao.so_tuan_du_bao, LichSuDuBao.nguoi_thuc_hien,
+                LichSuDuBao.trang_thai, User.ho_ten.label('ho_ten_nguoi_thuc_hien'), metadata,
+            )
+            .outerjoin(User, User.ma_nguoi_dung == LichSuDuBao.nguoi_thuc_hien)
+            .where(*DuBaoRepository._dieu_kien())
+            .order_by(LichSuDuBao.thoi_gian_chay.desc())
+        )
+        return db.execute(statement).all()
 
     @staticmethod
     def lay_lich_su_moi_nhat(db: Session):

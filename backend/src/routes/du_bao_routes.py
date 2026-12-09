@@ -1,5 +1,5 @@
 ##D:\KLTN\KLTN\backend\src\routes\du_bao_routes.py
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
@@ -50,11 +50,15 @@ def forecast(
         )
     ),
 ):
-    return DuBaoController.du_bao_nhu_cau(
+    result = DuBaoController.du_bao_nhu_cau(
         db=db,
         request=request,
         current_user=current_user,
     )
+    # The service already validates DuBaoResponse. Render the same JSON here,
+    # in this synchronous endpoint's worker, instead of serializing a potentially
+    # large explanation tree on FastAPI's event loop after the endpoint returns.
+    return Response(content=result.model_dump_json(), media_type='application/json')
 
 
 # ===== CODE CỦA HIỀN - TẠM THỜI COMMENT =====

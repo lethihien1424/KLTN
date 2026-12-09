@@ -1,8 +1,8 @@
 """Bound forecast work across requests without changing model calculations."""
 from collections import deque
 from asyncio import Semaphore
-from concurrent.futures import Future, ProcessPoolExecutor
-from contextlib import contextmanager, nullcontext
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from functools import wraps
 import gc
 from multiprocessing import get_context
@@ -17,13 +17,17 @@ _forecast_lock = RLock()
 
 
 def release_forecast_memory():
-    """Collect model cycles and return free glibc heap pages on Linux.
+    """Collect recent request cycles and return free glibc heap pages on Linux.
 
     Python/native allocators may keep a high RSS after objects are released.
+    A full generation-2 collection holds the GIL and caused multi-second ASGI
+    pauses under the Free-tier CPU quota. Models now live in a child process;
+    leave older generations to Python's normal automatic collector, rather than
+    forcing a scan of the entire live application after each HTTP response.
     Trimming free pages never changes live model/results. Other platforms and
     C libraries without malloc_trim keep their normal allocator behavior.
     """
-    gc.collect()
+    gc.collect(0)
     if sys.platform == 'linux':
         import ctypes
         trim = getattr(ctypes.CDLL(None), 'malloc_trim', None)
@@ -66,35 +70,28 @@ def serialized_forecast(function):
     return wrapped
 
 
-def _inline_future(compute, weekly, arguments):
-    # Keep exception tracebacks outside the job iterator's suspended frame.
-    # Consumers may clear traceback frames while handling a failed product.
-    future = Future()
-    try:
-        future.set_result(compute(weekly, *arguments))
-    except Exception as exc:
-        future.set_exception(exc)
-    finally:
-        release_forecast_memory()
-    return future
+def model_worker(max_workers=1):
+    """Isolate model GIL/GC from ASGI; pass only data, never a DB session.
+
+    Spawn prevents inheriting API threads/connections. The request context
+    closes the pool, so the model process does not stay resident afterwards.
+    """
+    return ProcessPoolExecutor(max_workers=max_workers, mp_context=get_context('spawn'))
 
 
 @contextmanager
 def forecast_jobs(prepared, compute, *arguments):
-    """One worker runs inline; larger hosts can explicitly opt into a bounded pool.
+    """Bound model processes and pending jobs, including when worker count is one.
 
     Submit at most one job per worker and retain product order. Spawn prevents
     child processes inheriting API threads and open database connections.
     """
+    if not prepared:
+        yield iter(())
+        return
     workers = min(settings.FORECAST_MAX_WORKERS, len(prepared))
-    manager = (ProcessPoolExecutor(max_workers=workers, mp_context=get_context("spawn"))
-               if workers > 1 else nullcontext(None))
-    with manager as pool:
+    with model_worker(workers) as pool:
         def iterate():
-            if pool is None:
-                for product, weekly in prepared:
-                    yield product, weekly, _inline_future(compute, weekly, arguments)
-                return
             source = iter(prepared)
             pending = deque()
             for product, weekly in source:

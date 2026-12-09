@@ -204,13 +204,27 @@ from src.services.forecasting.backtesting import Backtesting
 from src.services.forecasting.prophet_co_ban import ProphetCoBan
 from src.services.forecasting.prophet_ngay_le import ProphetNgayLe
 from src.services.forecasting.du_bao_service import DuBaoService
-from src.core.forecast_runtime import serialized_forecast
+from src.core.forecast_runtime import serialized_forecast, model_worker
+
+
+def _evaluate_model(train, holidays, config, dates):
+    """Pure model calculation in the child; all DB work stays in the API."""
+    model = ProphetCoBan.huan_luyen(train, holidays=holidays, cau_hinh=config)
+    try:
+        return np.maximum(ProphetCoBan.du_bao_tai_ngay(model, dates)['yhat'].to_numpy(dtype=float), 0.0)
+    finally:
+        del model
 
 
 class DanhGiaTuanService:
     @staticmethod
     @serialized_forecast
     def danh_gia(db: Session, tu_ngay: date, so_tuan: int = 1) -> dict:
+        with model_worker() as worker:
+            return DanhGiaTuanService._danh_gia(db, tu_ngay, so_tuan, worker)
+
+    @staticmethod
+    def _danh_gia(db: Session, tu_ngay: date, so_tuan: int, worker) -> dict:
         if not 1 <= so_tuan <= 8:
             raise ValueError('Chỉ được kiểm thử từ 1 đến 8 tuần.')
         start = pd.Timestamp(tu_ngay).normalize()
@@ -247,9 +261,7 @@ class DanhGiaTuanService:
                 if int((train['y'] > 0).sum()) < 2:
                     raise ValueError('Không đủ tuần phát sinh doanh số để học.')
                 config = Backtesting.chon_cau_hinh(train, holidays, horizon=so_tuan, so_tuan_dem=0)
-                model = ProphetCoBan.huan_luyen(train, holidays=holidays, cau_hinh=config)
-                predicted = np.maximum(ProphetCoBan.du_bao_tai_ngay(model, test['ds'])['yhat'].to_numpy(dtype=float), 0.0)
-                del model
+                predicted = worker.submit(_evaluate_model, train, holidays, config, test['ds']).result()
                 actual = test['y'].to_numpy(dtype=float)
                 # Evaluate unrounded model values; display forecast as integer quantity.
                 for name, arr in [('PROPHET', predicted)]:

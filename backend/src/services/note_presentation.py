@@ -6,6 +6,7 @@ notes and functional API tokens are not globally redacted.
 import json
 import re
 from dataclasses import dataclass
+from starlette.concurrency import run_in_threadpool
 
 MARKER = re.compile(r'\b(?:MO_PHONG(?:_KIEM_THU(?:_KHOA_LUAN)?)?|PURCHASE_BATCH_V\d+|THESIS_SIM_[A-Z0-9_]+|TEST_ONLY|TEST_FIXTURE)\b', re.I)
 HASH = re.compile(r'\b(?:SOURCE_)?SHA256\s*[=:]\s*[0-9a-f]{64}\b', re.I)
@@ -123,6 +124,35 @@ def project_payload(value, field=None):
     return value
 
 
+_PROJECTION_HINTS = tuple(word.encode('ascii') for word in (
+    *INTERNAL_FIELDS, 'mo_ta', 'du_lieu_mo_phong', 'tham_chieu_nguon',
+    'mo_phong', 'purchase_batch_v', 'thesis_sim_', 'test_only', 'test_fixture',
+    'sha256', 'dataset', 'batch_id', 'import_run_id', 'nan', 'infinity',
+))
+_UNICODE_IGNORECASE = tuple(value.encode('utf-8') for value in ('İ', 'ı', 'ſ', 'K'))
+
+
+def project_json_body(raw):
+    """Preserve projection semantics without walking ordinary forecast JSON.
+
+    Every transformation in project_payload requires one of these keys/markers.
+    Escaped keys and Unicode regex case-fold exceptions take the full parser.
+    Keeping this CPU work in a worker also avoids walking large trees on ASGI.
+    """
+    lowered = raw.lower()
+    if (b'\\u' not in raw and not any(value in raw for value in _UNICODE_IGNORECASE)
+            and not any(hint in lowered for hint in _PROJECTION_HINTS)):
+        return raw
+    try:
+        original = json.loads(raw)
+        projected = project_payload(original)
+        if projected is not original:
+            return json.dumps(projected, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    except (ValueError, UnicodeError):
+        pass
+    return raw
+
+
 class BusinessPresentationMiddleware:
     """JSON response boundary, including errors, dashboards and notifications.
 
@@ -150,13 +180,7 @@ class BusinessPresentationMiddleware:
                     return
                 raw = b''.join(chunks)
                 chunks.clear()
-                try:
-                    original = json.loads(raw)
-                    projected = project_payload(original)
-                    if projected is not original:
-                        raw = json.dumps(projected, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
-                except (ValueError, UnicodeError):
-                    pass
+                raw = await run_in_threadpool(project_json_body, raw)
                 headers = [(key, item) for key, item in start.get('headers', []) if key not in (b'content-length', b'etag')]
                 await send({**start, 'headers': headers + [(b'content-length', str(len(raw)).encode())]})
                 await send({**message, 'body': raw})

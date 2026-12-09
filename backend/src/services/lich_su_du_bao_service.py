@@ -274,12 +274,12 @@ class LichSuDuBaoService:
     def lay_danh_sach(db: Session):
         return [LichSuDuBaoResponse(ma_lich_su_du_bao=r.ma_lich_su_du_bao, thoi_gian_chay=r.thoi_gian_chay,
                 ngay_bat_dau_huan_luyen=r.ngay_bat_dau_huan_luyen, ngay_ket_thuc_huan_luyen=r.ngay_ket_thuc_huan_luyen,
-                so_tuan_du_bao=r.so_tuan_du_bao, nguoi_thuc_hien=r.nguoi_thuc_hien, ho_ten_nguoi_thuc_hien=name,
+                so_tuan_du_bao=r.so_tuan_du_bao, nguoi_thuc_hien=r.nguoi_thuc_hien, ho_ten_nguoi_thuc_hien=r.ho_ten_nguoi_thuc_hien,
                 trang_thai=r.trang_thai, tong_san_pham=(r.tham_so or {}).get('so_san_pham',0),
                 hinh_thuc=(r.tham_so or {}).get('hinh_thuc','TUAN'),
                 ky_tu_ngay=(r.tham_so or {}).get('ky_tu_ngay'),
                 ky_den_ngay=(r.tham_so or {}).get('ky_den_ngay'),
-                kieu_du_bao=(r.tham_so or {}).get('kieu_du_bao','')) for r,name in DuBaoRepository.lay_danh_sach_lich_su(db)]
+                kieu_du_bao=(r.tham_so or {}).get('kieu_du_bao','')) for r in DuBaoRepository.lay_danh_sach_lich_su(db)]
 
     @staticmethod
     def lay_moi_nhat(db: Session):

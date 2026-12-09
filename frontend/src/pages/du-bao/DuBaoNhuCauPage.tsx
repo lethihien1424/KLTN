@@ -2818,36 +2818,32 @@ export default function DuBaoNhuCauPage({
   }, [products, tenSanPham]);
   useEffect(() => {
     let active = true;
-    async function load() {
-      const [catalogResult, historyResult] =
-        await Promise.allSettled([
-          laySanPhamDuBao(),
-          layLichSuDuBao(),
-        ]);
-      if (!active) return;
-      if (catalogResult.status === "fulfilled") {
-        const catalog = catalogResult.value;
+    const controller = new AbortController();
+    // Load each section independently so slow history cannot delay products.
+    void laySanPhamDuBao(controller.signal).then(catalog => {
+      if (active) {
         setProducts(catalog);
         setSelectedIds(catalog.map(product => product.ma));
-      } else {
-        setError(
-          catalogResult.reason instanceof Error
-            ? catalogResult.reason.message
-            : "Không tải được danh sách sản phẩm.",
-        );
       }
-      if (historyResult.status === "fulfilled") {
-        setHistory(historyResult.value);
-      } else {
-        setHistoryError(historyResult.reason instanceof Error
-          ? historyResult.reason.message : "Không tải được lịch sử dự báo.");
+    }).catch(cause => {
+      if (active) setError(cause instanceof Error ? cause.message : "Không tải được danh sách sản phẩm.");
+    }).finally(() => {
+      if (active) {
+        setProductsLoading(false);
+        setLoading(false);
       }
-      setProductsLoading(false);
-      setLoading(false);
-    }
-    void load();
+    });
+    setHistoryLoading(true);
+    void layLichSuDuBao(controller.signal).then(rows => {
+      if (active) setHistory(rows);
+    }).catch(cause => {
+      if (active) setHistoryError(cause instanceof Error ? cause.message : "Không tải được lịch sử dự báo.");
+    }).finally(() => {
+      if (active) setHistoryLoading(false);
+    });
     return () => {
       active = false;
+      controller.abort();
     };
   }, []);
   useEffect(() => {

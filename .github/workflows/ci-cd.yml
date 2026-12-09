@@ -125,7 +125,7 @@ jobs:
   deploy:
     name: Deploy and verify on Render
     needs: [frontend, backend, containers]
-    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.EC2_DEPLOY_ENABLED != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     concurrency:
