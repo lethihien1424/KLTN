@@ -1,0 +1,196 @@
+MILANO COFFEE — BACKEND MEMORY AUDIT
+Date: 2026-12-09
+
+Scope and safety
+Scanned backend/src and inspected the Docker/Render/Compose startup paths,
+requirements, model imports, forecast workers, SQLAlchemy sessions/pools,
+Excel readers and JSON middleware. Verification uses synthetic data and fresh
+SQLite test databases only. No production SQL, migrations, data deletion,
+commit, push or deployment was performed. Pre-existing user changes, including
+the deleted Excel workbook and model/database/deployment edits, were preserved.
+The render.yaml changes for this task only add pool and allocator settings;
+its existing branch/auto-deploy edits belong to the pre-existing working tree.
+
+Findings
+1. The active forecast implementation created ProcessPoolExecutor(min(4, n))
+   for EVERY forecast request and ignored FORECAST_MAX_WORKERS=1. One Uvicorn
+   worker therefore did not mean one Python process. Concurrent model requests
+   could multiply the pools further. Python, pandas, Prophet, fit data, Stan
+   subprocesses and serialized worker results all contribute to container RAM.
+   Linux fork shares some pages, so RSS must not simply be multiplied by four;
+   the measured cgroup peak is the useful evidence.
+2. All product futures were submitted and their results retained in a list.
+   The main fitted model remained alive during backtesting; each next fold's
+   model was constructed while the preceding model was still referenced.
+3. The import chain main -> routers -> forecast services eagerly imported
+   Prophet (including its plotting/Stan dependencies) before a forecast ran.
+4. BusinessPresentationMiddleware buffered JSON, decoded it, recursively
+   copied the entire object graph, compared both graphs, and sometimes encoded
+   another complete response. Large explanations/snapshots amplify this peak.
+5. PostgreSQL used SQLAlchemy QueuePool defaults: 5 retained connections plus
+   10 overflow connections, per API process. get_db already rolls back errors
+   and closes sessions in finally; startup sessions use context managers.
+   No confirmed persistent session/cache leak was found in this source review.
+   Pool capacity is a concurrency/resource risk, not evidence that PostgreSQL's
+   server-side memory lives inside the Render API container.
+6. Excel uploads generally cap compressed input at 10 MB and many adapters cap
+   rows/use read_only workbooks with finally-close. Compressed size is not a RAM
+   bound. Purchase Excel reads a mutable workbook to validate merged cells;
+   error reports require mutable cells/styles/comments. Those behaviors remain.
+7. List/history endpoints and saved forecast snapshots can grow with data.
+   Optimizer explanations deliberately retain every saved iteration. These
+   are request/response allocations, not automatically a memory leak. Keeping
+   their existing API/data semantics prevents a universal RAM guarantee.
+8. Docker already starts one Uvicorn worker without reload. Render already
+   disables legacy startup DDL/seeding with APP_LIFESPAN=off. Both behaviors
+   were preserved. No gunicorn worker multiplication was found in this path.
+9. requirements.txt is unpinned. Installed dependencies alone do not consume
+   process RAM; loaded modules do. No dependency was removed or upgraded in
+   that file. New verification environments resolved its current versions.
+   Pinning all versions is a separate compatibility task, not an OOM fix.
+
+Implemented changes / complete source file list
+backend/.dockerignore
+  Exclude temporary virtual environments, bytecode and non-runtime build
+  context; preserve exclusion of secrets, tests, data and reports.
+backend/Dockerfile
+  Default FORECAST_MAX_WORKERS and numerical-library threads to 1, and glibc
+  MALLOC_ARENA_MAX to 2. Keep the existing one-worker exec/PORT/lifespan command.
+backend/src/core/config.py
+  Default FORECAST_MAX_WORKERS=1; validate DB_POOL_SIZE=2,
+  DB_MAX_OVERFLOW=0 and DB_POOL_TIMEOUT=30 as configurable settings.
+backend/src/core/database.py
+  Apply bounded pool options only to PostgreSQL. Keep session/transaction
+  semantics and SQLite test compatibility.
+backend/src/core/forecast_runtime.py (new)
+  One worker computes inline, with no extra Python worker process. Explicit
+  worker counts 2–4 retain parallel execution with spawn and bounded pending
+  jobs, preserving product order and per-product exceptions. A shared lock
+  protects direct service calls. An ASGI semaphore queues model requests before
+  auth/DB checkout and covers response serialization. Health/catalog/history
+  bypass this queue. Collect model cycles after inline jobs, and use glibc
+  malloc_trim on Linux to return already-free heap pages. Also release unused
+  memory after model HTTP responses, off the event loop. Live results are kept;
+  no model setting or response content changes. Queuing can increase latency
+  under concurrent model load.
+backend/src/main.py
+  Register forecast admission middleware. Routes/startup behavior unchanged.
+backend/src/repositories/tieu_thu_repository.py
+  Iterate RowMappings directly while creating the same returned dict list,
+  avoiding an additional complete intermediate list. SQL/filtering unchanged.
+backend/src/services/forecasting/du_bao_service.py
+  Use configured bounded/lazy jobs and shared execution slot. Release the main
+  fitted model before backtesting. Keep model inputs, priors, optimization,
+  explanations, evaluation, rounding, persistence and API schema unchanged.
+  Build the request snapshot in JSON mode without a JSON string roundtrip.
+backend/src/services/forecasting/snapshot.py (new)
+  Serialize normal response fields with Pydantic; reuse already-JSON explanation
+  trees and shared training history instead of deep-copying them per week.
+  Convert non-native values and non-finite floats using the existing JSON
+  semantics. The stored JSON values and complete optimizer records remain.
+backend/src/services/forecasting/backtesting.py
+  Release each fitted model after extracting its predictions.
+backend/src/services/forecasting/danh_gia_tuan_service.py
+  Share the forecast execution slot and release fitted models after prediction.
+backend/src/services/forecasting/prophet_co_ban.py
+  Import Prophet only when constructing a model; retain type annotations.
+backend/src/services/note_presentation.py
+  Copy only changed JSON branches; release consumed chunk references. Preserve
+  note projection, error responses, identifiers and binary download behavior.
+render.yaml
+  Explicit pool size/overflow/timeout and allocator settings for Render Free.
+backend/tests/test_memory_runtime.py (new)
+  Twelve isolated tests for inline/parallel execution, laziness/order, errors,
+  concurrency/admission, lazy imports, JSON semantics, binary downloads and
+  snapshot compatibility/sharing (dates, decimals, Unicode, non-finite values).
+backend/scripts/profile_memory.py (new)
+  Network-free synthetic cgroup memory probe. Includes real model/backtesting,
+  explanation serialization, schema/output fingerprints, repeated runs and an
+  optional full service/response/snapshot pipeline with mocked DB boundaries.
+docs/RENDER-MEMORY-AUDIT.txt (this file)
+  Findings, changed-file inventory, validation evidence and operational limits.
+
+Verification
+Docker image: milano-api:memory-audit-final, python:3.11-slim, Linux amd64.
+Local tests: Python 3.12, Windows; 17/17 passed.
+Image tests: Python 3.11, Linux, memory=512m, swap=512m, network=none;
+17/17 passed (5 existing stock business tests + 12 new resource/API tests).
+Python compileall passed for src/tests/probe; pip check found no broken requirements.
+5,000 deterministic randomized JSON trees matched the original projection.
+Real Docker CMD smoke test: PORT=10000, APP_LIFESPAN=off, network=none,
+SQLite in memory: /, /api/v1/health and /openapi.json succeeded (143 paths).
+Original and optimized OpenAPI SHA256 are identical:
+9d1be3705a8bb0f0807b4d97dcaf8f3c6c8ce90b35df8d065e4cd11ad246e7da
+
+Memory methodology
+Measurements read cgroup v2 memory.current/memory.peak, including child
+processes/Stan and charged file cache; they are not Python-only RSS estimates.
+Baseline source uses the pre-edit versions of changed files, preserving the
+user's existing model changes. Both authoritative runs use the same freshly
+built dependency layer and one numerical-library thread. Baseline uses a 1 GiB
+container to observe its peak without artificially clipping it at 512 MiB.
+Optimized runs have a hard 512 MiB limit with swap disabled. A separate older
+image preflight was stopped after authoritative tests started and is excluded
+from the final comparison. Synthetic smooth demand stresses optimizer traces;
+it is not a production traffic replay. SQLite/mocked repository tests do not
+replace live PostgreSQL integration or measurements on the Render instance.
+
+Measured comparison (MiB, 1 MiB = 1,048,576 bytes)
+- Original source, 4 products, smooth 104-week history, horizon 8: 634.67 peak.
+- Same original source, horizon 54: 660.76 peak. This exceeded the 512 MiB
+  budget. The 1 GiB baseline later ended with exit 137; a final OOMKilled state
+  was not available, so that exit alone is not treated as proof of cgroup OOM.
+- Bounded/inline workers + response projection + heap release, SAME demand
+  and model-output fingerprint test: 340.56 peak at horizon 8 and 442.77 peak
+  at horizon 54. Scores, folds, configuration, predictions AND explanations
+  matched the original SHA256 fingerprints for all 4 products at both horizons.
+  These probes retain extra diagnostic JSON/hash representations and do not
+  exercise the snapshot helper. The 54-week trace stress case remains above
+  the requested 400 MB reserve target, although below the 512 MiB hard limit.
+- Full service/snapshot pipeline, 20 products with seeded demand noise,
+  horizon 52, repeated twice: before snapshot sharing 456.91 peak; after
+  sharing 342.67 peak (about 359 MB), exit 0, OOMKilled=false. The response
+  retained all content: 39,027,939 UTF-8 bytes per run. Released memory was
+  218.05 then 227.86 MiB; two runs alone cannot prove absence of all leaks.
+- An intermediate 20-product smooth-data stress run reached the 512 MiB
+  budget and was stopped. It is not a completed result for the final image.
+- Startup/import memory is about 125–126 MiB after lazy-loading Prophet,
+  versus 150.43 MiB before. These are measured import footprints, not a promise
+  of idle memory on the live Render instance.
+
+Final exact-image confirmation (release-memory.log): the complete 20-product,
+52-week pipeline completed twice, response 39,027,939 bytes per run; cgroup
+peak 342.42 MiB (about 359 MB), released memory 229.05 MiB after run two;
+exit 0, OOMKilled=false, 512 MiB hard limit with swap disabled. This leaves
+169.58 MiB below the hard limit for this synthetic workload. The final image
+also passed 17/17 Linux tests, compileall, pip check and actual CMD/PORT HTTP
+health/root/OpenAPI checks. Windows final tests passed 17/17. No new application
+source changes were made after this exact-image confirmation.
+
+Interpretation and limits
+The representative 20-product pipeline meets the requested reserve target in
+this isolated test. A universal <400 MB guarantee is NOT established: large
+optimizer traces, unlimited history/list responses, expanded Excel data,
+concurrent ordinary requests and actual DB-client serialization can add RAM.
+The pipeline mocks the DB boundary and does not measure PostgreSQL client
+network buffers/driver serialization or live Render traffic. Do not discard
+optimizer records, truncate results, paginate existing APIs differently or
+change forecasting parameters merely to claim a lower number; those would
+violate this task's compatibility requirements. A larger service or separate
+model service is the remaining option if those unchanged extreme workloads
+must have a guaranteed large reserve. Production memory must still be measured
+after an explicitly approved release.
+
+Operational follow-up (no deployment performed)
+Review this diff and deploy only after the user's confirmation. Keep one
+Uvicorn worker and FORECAST_MAX_WORKERS=1 on the 512 MiB service. Docker defaults
+apply without needing Blueprint environment synchronization; existing manual
+Render environment overrides still take precedence and should be checked at
+release time. Keep the current APP_LIFESPAN=off setting for the existing DB.
+Observe Render memory during representative imports, list/history requests,
+weekly/year forecasts and repeated/concurrent use before declaring production
+steady state. A larger instance or separate model execution service remains an
+option if real workloads require responses/data larger than this RAM budget.
+
+Evidence directory: outputs/memory-audit/ (build/test/HTTP/profile logs and
+local baseline source). This directory contains no exported production data.

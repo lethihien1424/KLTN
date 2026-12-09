@@ -789,7 +789,7 @@
 #         return response
 
 import json
-from concurrent.futures import ProcessPoolExecutor
+from src.core.forecast_runtime import forecast_jobs, serialized_forecast
 import logging
 from time import perf_counter
 
@@ -820,6 +820,7 @@ from src.services.forecasting.chuan_bi_du_lieu import ChuanBiDuLieu
 from src.services.forecasting.prophet_co_ban import ProphetCoBan
 from src.services.forecasting.prophet_ngay_le import ProphetNgayLe
 from src.services.forecasting.ky_du_bao import xac_dinh_ky, phan_bo_tuan
+from src.services.forecasting.snapshot import forecast_snapshot
 
 
 TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -845,6 +846,8 @@ def _compute_forecast_job(weekly, holidays, horizon, so_tuan_dem, forecast_start
     config = Backtesting.chon_cau_hinh(weekly, holidays)
     model = ProphetCoBan.huan_luyen(weekly, holidays, config, luu_toi_uu=True)
     forecast, explanations = ProphetCoBan.du_bao_co_giai_thich(model, forecast_start, horizon)
+    # Explanations contain plain values; release the fitted model before folds.
+    del model
     scores, folds = Backtesting.danh_gia_prophet(weekly, holidays, min(horizon,8), so_fold_toi_da=2, so_tuan_dem=so_tuan_dem)
     return scores, folds, config, forecast, explanations
 
@@ -911,6 +914,7 @@ class DuBaoService:
         return _to_date(value) if value is not None else None
 
     @staticmethod
+    @serialized_forecast
     def du_bao_nhu_cau(
         db: Session,
         request: DuBaoRequest,
@@ -1012,8 +1016,7 @@ class DuBaoService:
                 global_warnings.append(f"{product.ma_san_pham}: {exc}")
         if not prepared:
             raise ValueError("Không có sản phẩm đủ dữ liệu. " + " | ".join(global_warnings))
-        with ProcessPoolExecutor(max_workers=min(4, len(prepared))) as pool:
-            jobs = [(product, weekly, pool.submit(_compute_forecast_job, weekly, holidays, horizon, so_tuan_dem, forecast_start)) for product, weekly in prepared]
+        with forecast_jobs(prepared, _compute_forecast_job, holidays, horizon, so_tuan_dem, forecast_start) as jobs:
             for product, weekly, future in jobs:
                 code = product.ma_san_pham
                 try:
@@ -1147,12 +1150,8 @@ class DuBaoService:
                 "ngay_bat_dau_du_bao": (
                     forecast_start.date().isoformat()
                 ),
-                "request": json.loads(
-                    request.model_dump_json()
-                ),
-                "snapshot": json.loads(
-                    response.model_dump_json()
-                ),
+                "request": request.model_dump(mode="json"),
+                "snapshot": forecast_snapshot(response),
             },
         )
 

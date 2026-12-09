@@ -43,7 +43,10 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
     CORS_ORIGINS: str = "http://localhost:5173"
-    FORECAST_MAX_WORKERS: int = Field(default=4, ge=1, le=4)
+    FORECAST_MAX_WORKERS: int = Field(default=1, ge=1, le=4)
+    DB_POOL_SIZE: int = Field(default=2, ge=1)
+    DB_MAX_OVERFLOW: int = Field(default=0, ge=0)
+    DB_POOL_TIMEOUT: int = Field(default=30, ge=1)
 
     # Tài khoản email dùng để gửi OTP.
     SMTP_HOST: str

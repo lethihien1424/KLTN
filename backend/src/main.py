@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from src.core.config import settings
 from src.core.error_handlers import global_exception_handler
 from src.core.database import Base, engine, get_db
+from src.core.forecast_runtime import ForecastAdmissionMiddleware
 import src.models  # Registers all models in Base.metadata
 from src.models.ly_do_model import LyDo, LyDoChucNang
 from src.routes.api_router import api_router
@@ -44,6 +45,7 @@ app.add_middleware(
 
 app.add_exception_handler(Exception, global_exception_handler)
 app.add_middleware(BusinessPresentationMiddleware)
+app.add_middleware(ForecastAdmissionMiddleware)
 
 
 @app.on_event("startup")

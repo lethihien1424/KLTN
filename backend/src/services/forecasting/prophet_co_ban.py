@@ -601,7 +601,10 @@ import unicodedata
 
 import numpy as np
 import pandas as pd
-from prophet import Prophet
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from prophet import Prophet
 from src.services.forecasting.ky_du_bao import MAX_TUAN_GOC
 
 logging.getLogger("cmdstanpy").setLevel(logging.WARNING)
@@ -624,7 +627,9 @@ class ProphetCoBan:
     def tao_mo_hinh(
         holidays: pd.DataFrame | None = None,
         cau_hinh: dict | None = None,
-    ) -> Prophet:
+    ) -> "Prophet":
+        # Loading the API/catalog/history must not load Stan and plotting modules.
+        from prophet import Prophet
         config = cau_hinh or {}
         changepoint = float(config.get("changepoint_prior_scale", 0.05))
         seasonality = float(config.get("seasonality_prior_scale", 10.0))
@@ -674,7 +679,7 @@ class ProphetCoBan:
         cau_hinh: dict | None = None,
         *,
         luu_toi_uu: bool = False,
-    ) -> Prophet:
+    ) -> "Prophet":
         if not {"ds", "y"}.issubset(df.columns):
             raise ValueError("Dữ liệu Prophet phải có ds và y.")
 
@@ -724,11 +729,11 @@ class ProphetCoBan:
         return model
 
     @staticmethod
-    def co_mua_vu_nam(model: Prophet) -> bool:
+    def co_mua_vu_nam(model: "Prophet") -> bool:
         return TEN_MUA_VU_NAM in model.seasonalities
 
     @staticmethod
-    def _tao_tuong_lai(model: Prophet, dates) -> pd.DataFrame:
+    def _tao_tuong_lai(model: "Prophet", dates) -> pd.DataFrame:
         future = pd.DataFrame({"ds": pd.to_datetime(list(dates), errors="raise")})
         if future["ds"].isna().any() or future["ds"].duplicated().any():
             raise ValueError("Ngày dự báo không hợp lệ hoặc trùng.")
@@ -737,7 +742,7 @@ class ProphetCoBan:
         return future
 
     @staticmethod
-    def du_bao_tai_ngay(model: Prophet, ngay) -> pd.DataFrame:
+    def du_bao_tai_ngay(model: "Prophet", ngay) -> pd.DataFrame:
         dates = list(ngay)
         if not dates:
             return pd.DataFrame()
@@ -746,7 +751,7 @@ class ProphetCoBan:
 
     @staticmethod
     def du_bao(
-        model: Prophet,
+        model: "Prophet",
         ngay_bat_dau_du_bao,
         so_tuan_du_bao: int,
     ) -> pd.DataFrame:
@@ -779,7 +784,7 @@ class ProphetCoBan:
         }
 
     @staticmethod
-    def du_bao_co_giai_thich(model: Prophet, start, horizon: int):
+    def du_bao_co_giai_thich(model: "Prophet", start, horizon: int):
         """Diễn giải dự báo điểm bằng các thành phần đã học của Prophet."""
         if model.growth != 'linear' or model.seasonality_mode != 'additive':
             raise ValueError('Giải thích hiện hỗ trợ Prophet tuyến tính, mô hình cộng.')

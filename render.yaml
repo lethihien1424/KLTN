@@ -25,6 +25,14 @@ services:
         value: "off"
       - key: FORECAST_MAX_WORKERS
         value: "1"
+      - key: DB_POOL_SIZE
+        value: "2"
+      - key: DB_MAX_OVERFLOW
+        value: "0"
+      - key: DB_POOL_TIMEOUT
+        value: "30"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
       - key: OMP_NUM_THREADS
         value: "1"
       - key: OPENBLAS_NUM_THREADS

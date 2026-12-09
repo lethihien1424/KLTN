@@ -32,10 +32,15 @@ elif database_url.startswith("postgresql://"):
     database_url = database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 
 
-engine = create_engine(
-    database_url,
-    pool_pre_ping=True,
-)
+pool_options = {}
+if database_url.startswith("postgresql"):
+    pool_options = dict(
+        pool_size=settings.DB_POOL_SIZE,
+        max_overflow=settings.DB_MAX_OVERFLOW,
+        pool_timeout=settings.DB_POOL_TIMEOUT,
+    )
+
+engine = create_engine(database_url, pool_pre_ping=True, **pool_options)
 
 
 SessionLocal = sessionmaker(

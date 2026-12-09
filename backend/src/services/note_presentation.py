@@ -72,12 +72,30 @@ def business_note(value):
 
 def project_payload(value, field=None):
     if isinstance(value, list):
-        return [project_payload(item, field) for item in value]
+        output = None
+        for index, item in enumerate(value):
+            projected = project_payload(item, field)
+            if projected is not item:
+                if output is None:
+                    output = value.copy()
+                output[index] = projected
+        return value if output is None else output
     if isinstance(value, dict):
-        output, simulated, references = {}, bool(value.get('du_lieu_mo_phong')), list(value.get('tham_chieu_nguon') or [])
+        # Copy only changed branches; large forecast/history trees usually need
+        # no projection and can be reused without a second full object graph.
+        output, simulated, references = None, bool(value.get('du_lieu_mo_phong')), list(value.get('tham_chieu_nguon') or [])
+        def assign(key, item):
+            nonlocal output
+            if key not in value or item != value[key]:
+                if output is None:
+                    output = value.copy()
+                output[key] = item
         for key, item in value.items():
             if key in INTERNAL_FIELDS:
                 simulated = simulated or (isinstance(item, str) and split_note(item).simulated)
+                if output is None:
+                    output = value.copy()
+                del output[key]
                 continue
             display_field = key in DISPLAY_FIELDS or (key == 'input' and isinstance(value.get('loc'), list) and value['loc'][-1:] and value['loc'][-1] in DISPLAY_FIELDS)
             if display_field and isinstance(item, str):
@@ -87,19 +105,19 @@ def project_payload(value, field=None):
                     except (ValueError, TypeError):
                         structured = None
                     if isinstance(structured, (dict, list)):
-                        output[key] = json.dumps(project_payload(structured), ensure_ascii=False)
+                        assign(key, json.dumps(project_payload(structured), ensure_ascii=False))
                         continue
                 parts = split_note(item)
                 simulated = simulated or parts.simulated
                 references.extend(parts.references)
-                output[key] = parts.business
+                assign(key, parts.business)
             else:
-                output[key] = project_payload(item, key)
+                assign(key, project_payload(item, key))
         if simulated and field not in ('du_lieu_truoc', 'du_lieu_sau', 'mo_ta'):
-            output['du_lieu_mo_phong'] = True
+            assign('du_lieu_mo_phong', True)
         if references:
-            output['tham_chieu_nguon'] = list(dict.fromkeys(references))
-        return output
+            assign('tham_chieu_nguon', list(dict.fromkeys(references)))
+        return value if output is None else output
     if isinstance(value, str) and field in DISPLAY_FIELDS:
         return business_note(value)
     return value
@@ -131,10 +149,11 @@ class BusinessPresentationMiddleware:
                 if message.get('more_body'):
                     return
                 raw = b''.join(chunks)
+                chunks.clear()
                 try:
                     original = json.loads(raw)
                     projected = project_payload(original)
-                    if projected != original:
+                    if projected is not original:
                         raw = json.dumps(projected, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
                 except (ValueError, UnicodeError):
                     pass

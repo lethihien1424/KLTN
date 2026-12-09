@@ -99,6 +99,7 @@ class Backtesting:
             config = Backtesting.chon_cau_hinh(train, holidays, horizon, so_tuan_dem)
             model = ProphetCoBan.huan_luyen(train, holidays, config)
             values = ProphetCoBan.du_bao_tai_ngay(model, test['ds'])['yhat'].to_numpy(dtype=float)
+            del model
             actual.extend(test['y'].tolist())
             predicted.extend(np.maximum(values, 0).tolist())
             folds.append(dict(fold=len(folds)+1, so_tuan_dem=so_tuan_dem, so_tuan_train=n,

@@ -148,7 +148,7 @@ class TieuThuRepository:
 
         return [
             dict(row)
-            for row in db.execute(statement).mappings().all()
+            for row in db.execute(statement).mappings()
         ]
 
     @staticmethod
